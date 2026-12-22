@@ -21,11 +21,12 @@ ERRORISH = re.compile(
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
 
 _SUBS = [
-    (re.compile(r"\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b", re.IGNORECASE), "<uuid>"),
-    (re.compile(r"\b\d{4}-\d{2}-\d{2}[T ][\d:.,]+Z?\b"), "<time>"),
+    (re.compile(r"\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b", re.I), "<uuid>"),
     (re.compile(r"\b\d+\.\d+\.\d+\.\d+(:\d+)?\b"), "<ip>"),
-    (re.compile(r"\b[0-9a-f]{12,}\b", re.IGNORECASE), "<hex>"),
-    (re.compile(r"\b\d+(\.\d+)?(ms|s|us)?\b"), "<n>"),
+    (re.compile(r"\b(?=[0-9a-f]*\d)[0-9a-f]{12,}\b", re.I), "<hex>"),
+    (re.compile(r"\d+"), "<n>"),
+    # timestamps, versions and durations end up as runs of numbers: one is enough
+    (re.compile(r"<n>(?:[-:.,T]<n>)+Z?"), "<n>"),
 ]
 
 

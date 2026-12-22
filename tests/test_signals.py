@@ -71,7 +71,7 @@ def test_log_templates_fold_repeats_and_keep_the_first_time():
     start = kube_events.ts("2026-12-22T10:00:00Z")
     [e] = logs.parse("aws", "conveyor", "conveyor-worker", text, start, start + 60)
     assert e.count == 2 and e.t == start + 1
-    assert e.detail == "ERROR connection to <ip> refused after <n>"
+    assert e.detail == "ERROR connection to <ip> refused after <n>ms"
 
 
 def test_log_colours_are_stripped_before_templating():
@@ -79,7 +79,7 @@ def test_log_colours_are_stripped_before_templating():
             "\x1b[33m WARN\x1b[0m \x1b[2mconveyor::worker\x1b[0m: claim failed")
     start = kube_events.ts("2026-12-22T10:00:00Z")
     [e] = logs.parse("aws", "conveyor", "conveyor-worker", line, start, start + 60)
-    assert e.detail == "<time> WARN conveyor::worker: claim failed"
+    assert e.detail == "<n> WARN conveyor::worker: claim failed"
 
 
 def test_router_log_folds_upstream_errors_and_keeps_moves():
