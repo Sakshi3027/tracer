@@ -99,3 +99,16 @@ def test_kind_from_a_config_change():
     assert rank.infer_kind("conveyor-api", quiet, [], 1) == "bad_release"
     scale = [a(1, "kafka", "config-changed", "change", detail="replicas: 1 -> 0")]
     assert rank.infer_kind("kafka", scale, [], 1) == "down"
+
+
+def test_a_suspect_in_a_cloud_where_nobody_was_hurt_is_unrelated():
+    d = Detection("r", 100, [
+        a(100, "ingress/ledger", "p95_seconds", service="ledger", user=True),
+        Anomaly(66, "gcp", "data", "ledgerdb-0", "log:error", "log", "read-only transaction", 8.0),
+        a(115, "ledger", "cpu_throttled", detail="appeared at 0.37"),
+    ])
+    t = topo()
+    t.nodes["ingress/ledger.orbit.local"].labels = {"ingress": "ledger"}
+    gcp = Topology("gcp", t.nodes, t.edges)
+    c = rank.rank(d, {"aws": t, "gcp": gcp}, {"ledgerdb": 1})[0]
+    assert (c.name, c.cloud, c.kind) == ("ledger", "aws", "cpu_throttle")

@@ -163,7 +163,15 @@ def rank(detection: Detection, topologies: dict[str, Topology | None],
         if a.source == "user":
             hurt_by_cloud[a.cloud].add(ENTRY.get(a.service, a.service))
         elif a.component.startswith("ingress/"):
-            hurt_by_cloud[a.cloud].add(a.component)
+            topo = topologies.get(a.cloud)
+            if topo is None or a.component in topo.nodes:
+                hurt_by_cloud[a.cloud].add(a.component)
+            else:
+                # named by ingress object (runs from before metrics were by
+                # host): every host that ingress serves
+                name = a.component.split("/", 1)[1]
+                hurt_by_cloud[a.cloud] |= {n for n, node in topo.nodes.items()
+                                           if node.labels.get("ingress") == name}
     user_onset = detection.onset
     first_any = min((a.t for a in detection.anomalies), default=0.0)
     t0 = user_onset if user_onset is not None else first_any
@@ -238,8 +246,13 @@ def rank(detection: Detection, topologies: dict[str, Topology | None],
                 if victim:
                     break
 
-        # users were hurt, and nothing this one could break was among it
-        unrelated = 1.0 if hurt and fp and not (hurt & fp) else 0.0
+        # users were hurt, and nothing this one could break was among it: in
+        # its own cloud, or because its cloud is one where nobody was hurt
+        anyone_hurt = any(hurt_by_cloud.values())
+        unrelated = 1.0 if (hurt and fp and not (hurt & fp)) or (anyone_hurt and not hurt) \
+            else 0.0
+        if unrelated:
+            evidence.append("nothing users saw fail depends on it")
 
         score = (2.0 * timing + 1.0 * direct + 0.5 * strength + 0.1 * min(logs, 5)
                  + 2.0 * coverage + 1.5 * common - 0.7 * spill - 1.5 * unrelated - 2.5 * victim)

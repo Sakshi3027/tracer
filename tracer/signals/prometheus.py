@@ -17,19 +17,23 @@ APP_NS = "|".join(NAMESPACES)
 
 # ingress name -> the service users think of it as
 INGRESS_SERVICE = {"ledger": "ledger", "ledger-activity": "ledger", "conveyor": "conveyor",
-                   "hello": "hello"}
+                   "hello": "hello", "ledger.orbit.local": "ledger",
+                   "activity.orbit.local": "ledger", "conveyor.orbit.local": "conveyor",
+                   "hello.orbit.local": "hello"}
 
 # name -> promql. what users see first, then what the pods feel, then what
 # each app says about itself
 QUERIES = {
     # what users see, at the front door
-    "requests": 'sum by (ingress) (rate(nginx_ingress_controller_requests[1m]))',
+    # by host as well as ingress: one ingress can serve several hosts, and the
+    # service map names entry points by host
+    "requests": 'sum by (ingress, host) (rate(nginx_ingress_controller_requests[1m]))',
     "error_ratio": (
-        'sum by (ingress) (rate(nginx_ingress_controller_requests{status=~"5.."}[1m]))'
-        ' / sum by (ingress) (rate(nginx_ingress_controller_requests[1m]))'
+        'sum by (ingress, host) (rate(nginx_ingress_controller_requests{status=~"5.."}[1m]))'
+        ' / sum by (ingress, host) (rate(nginx_ingress_controller_requests[1m]))'
     ),
     "p95_seconds": (
-        'histogram_quantile(0.95, sum by (ingress, le) '
+        'histogram_quantile(0.95, sum by (ingress, host, le) '
         '(rate(nginx_ingress_controller_request_duration_seconds_bucket[1m])))'
     ),
     # what the pods feel
@@ -68,8 +72,9 @@ QUERIES = {
 
 def label_series(name: str, cloud: str, metric: dict, points) -> Series | None:
     if "ingress" in metric:
-        service = INGRESS_SERVICE.get(metric["ingress"])
-        component = f"ingress/{metric['ingress']}"
+        name = metric.get("host") or metric["ingress"]
+        service = INGRESS_SERVICE.get(name, INGRESS_SERVICE.get(metric["ingress"]))
+        component = f"ingress/{name}"
     else:
         service = NAMESPACES.get(metric.get("namespace", ""))
         pod = metric.get("pod")
@@ -78,7 +83,7 @@ def label_series(name: str, cloud: str, metric: dict, points) -> Series | None:
             component += f"/{metric['state']}"
     if service is None:
         return None  # staging, platform, something tracer doesn't own
-    keep = {k: v for k, v in metric.items() if k in ("pod", "container", "state", "ingress")}
+    keep = {k: v for k, v in metric.items() if k in ("pod", "container", "state", "ingress", "host")}
     return Series(name, cloud, service, component,
                   [(float(t), float(v)) for t, v in points], keep)
 

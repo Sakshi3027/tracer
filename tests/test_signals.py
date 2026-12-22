@@ -100,6 +100,9 @@ def test_router_log_folds_upstream_errors_and_keeps_moves():
 def test_series_labels():
     s = prometheus.label_series("error_ratio", "aws", {"ingress": "ledger-activity"}, [[1, "0.5"]])
     assert (s.service, s.component, s.points) == ("ledger", "ingress/ledger-activity", [(1.0, 0.5)])
+    s = prometheus.label_series("p95_seconds", "aws",
+                                {"ingress": "ledger", "host": "activity.orbit.local"}, [[1, "2"]])
+    assert (s.service, s.component) == ("ledger", "ingress/activity.orbit.local")
     s = prometheus.label_series("memory_bytes", "gcp",
                                 {"namespace": "data", "pod": "postgres-0", "container": "postgres"},
                                 [[1, "10"]])
