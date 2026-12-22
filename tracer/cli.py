@@ -5,7 +5,7 @@ import sys
 import time
 from pathlib import Path
 
-from tracer import faults, load, runs, topology
+from tracer import detect, faults, load, runs, topology
 from tracer.kube import Kube
 from tracer.signals import changes, collect
 
@@ -75,6 +75,32 @@ def inject(a) -> int:
     return 1 if run.revert_errors else 0
 
 
+def find_run(prefix: str):
+    matches = [r for r in runs.load(RUNS / "runs.jsonl") if r.id.startswith(prefix)]
+    if len(matches) != 1:
+        raise SystemExit(f"{len(matches)} runs match {prefix!r}")
+    return matches[0]
+
+
+def show_detection(a) -> int:
+    run = find_run(a.run)
+    d = detect.load_run(RUNS / run.id, run.cloud)
+    detect.save(d, RUNS / run.id / "anomalies.json")
+    t0 = d.onset or (d.anomalies[0].t if d.anomalies else 0)
+    print(f"run {run.id}: {len(d.anomalies)} anomalies, "
+          + ("users noticed nothing" if d.onset is None else "times are from when users noticed"))
+    shown_logs: dict[str, int] = {}
+    for x in d.anomalies:
+        if x.source == "log" and not a.all:
+            shown_logs[x.component] = shown_logs.get(x.component, 0) + 1
+            if shown_logs[x.component] > 2:
+                continue  # the first two templates per component say enough
+        flag = "*" if x.user_facing else " "
+        print(f"{x.t - t0:+6.0f}s {flag} {x.cloud} {x.source:7} {x.component:28} "
+              f"{x.signal:18} {x.detail[:90]}")
+    return 0
+
+
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(prog="tracer")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -85,6 +111,10 @@ def main(argv=None) -> int:
     mp.add_argument("--cloud", default="aws", choices=["aws", "gcp"])
     mp.add_argument("--mermaid", action="store_true", help="as a mermaid diagram")
     mp.add_argument("--kubeconfig")
+
+    det = sub.add_parser("detect", help="what changed, and when, in a run")
+    det.add_argument("run", help="run id (or a unique start of one)")
+    det.add_argument("--all", action="store_true", help="include every log template")
 
     inj = sub.add_parser("inject", help="break something on purpose, then put it back")
     inj.add_argument("fault", choices=sorted(faults.CATALOG))
@@ -103,6 +133,8 @@ def main(argv=None) -> int:
         for name, make in faults.CATALOG.items():
             print(f"{name:18} {make().summary}")
         return 0
+    if a.cmd == "detect":
+        return show_detection(a)
     if a.cmd == "map":
         topo = topology.build(Kube(a.kubeconfig), a.cloud)
         if a.mermaid:
