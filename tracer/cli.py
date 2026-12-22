@@ -1,8 +1,62 @@
 import argparse
+import os
 import sys
+import time
+from pathlib import Path
 
-from tracer import faults, runs
+from tracer import faults, load, runs
 from tracer.kube import Kube
+from tracer.signals import changes, collect
+
+RUNS = Path("runs")
+
+
+def users(base: str, kube_cfg: str | None, cloud: str):
+    out = [load.ConveyorUser(base), load.HelloUser(base)]
+    token = os.environ.get("LEDGER_ADMIN_TOKEN")
+    if token:
+        ledger = load.LedgerUser.setup(base, token, cloud, kube_cfg)
+        out += [ledger, ledger.feed_reader()]
+    else:
+        print("no LEDGER_ADMIN_TOKEN, so no ledger traffic", file=sys.stderr)
+    return out
+
+
+def inject(a) -> int:
+    kube = Kube(a.kubeconfig)
+    fault = faults.get(a.fault)
+    print(f"injecting {fault.name} on {a.cloud}: {fault.summary}")
+    traffic = None
+    state = {}
+
+    def before(run):
+        nonlocal traffic
+        if not a.no_traffic:
+            traffic = load.Traffic(users(a.base, a.kubeconfig, a.cloud),
+                                   RUNS / run.id / "traffic.jsonl").start()
+        state["start"] = time.time()
+        print(f"run {run.id}: {a.warmup:.0f}s of normal traffic first")
+        time.sleep(a.warmup)
+        state["baselines"] = {c: changes.snapshot(kube, c) for c in collect.CLOUDS
+                              if collect.reachable(kube, c)}
+
+    def broken(run):
+        sig = collect.collect(kube, run.id, state["start"], time.time(),
+                              state["baselines"], Path(a.router_log) if a.router_log else None)
+        collect.save(sig, RUNS / run.id / "signals.json")
+        print(f"collected {len(sig.events)} events and {len(sig.series)} series"
+              + (f", {len(sig.errors)} collector errors" if sig.errors else ""))
+
+    try:
+        run = runs.execute(fault, kube, a.cloud, a.hold, RUNS / "runs.jsonl",
+                           before=before, broken=None if a.no_collect else broken)
+    finally:
+        if traffic:
+            traffic.stop()
+    for e in run.revert_errors:
+        print(f"could not undo: {e}", file=sys.stderr)
+    print(f"run {run.id} done, broken for {run.reverted_at - run.injected_at:.0f}s")
+    return 1 if run.revert_errors else 0
 
 
 def main(argv=None) -> int:
@@ -15,22 +69,20 @@ def main(argv=None) -> int:
     inj.add_argument("fault", choices=sorted(faults.CATALOG))
     inj.add_argument("--cloud", default="aws", choices=["aws", "gcp"])
     inj.add_argument("--hold", type=float, default=180, help="seconds to leave it broken")
+    inj.add_argument("--warmup", type=float, default=120, help="seconds of normal traffic first")
+    inj.add_argument("--base", default="http://localhost:8081",
+                     help="where users send requests: the router, or one cloud's ingress")
+    inj.add_argument("--router-log", default=os.environ.get("TRACER_ROUTER_LOG"))
+    inj.add_argument("--no-traffic", action="store_true")
+    inj.add_argument("--no-collect", action="store_true")
     inj.add_argument("--kubeconfig")
 
     a = p.parse_args(argv)
     if a.cmd == "faults":
         for name, make in faults.CATALOG.items():
-            f = make()
-            print(f"{name:18} {f.summary}")
+            print(f"{name:18} {make().summary}")
         return 0
-
-    fault = faults.get(a.fault)
-    print(f"injecting {fault.name} on {a.cloud}: {fault.summary}")
-    run = runs.execute(fault, Kube(a.kubeconfig), a.cloud, a.hold)
-    for e in run.revert_errors:
-        print(f"could not undo: {e}", file=sys.stderr)
-    print(f"run {run.id} done, broken for {run.reverted_at - run.injected_at:.0f}s")
-    return 1 if run.revert_errors else 0
+    return inject(a)
 
 
 if __name__ == "__main__":

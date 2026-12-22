@@ -29,14 +29,23 @@ class Run:
 
 
 def execute(fault: Fault, kube: Kube, cloud: str, hold: float,
-            log: Path = Path("runs/runs.jsonl"), sleep=time.sleep, clock=time.time) -> Run:
+            log: Path = Path("runs/runs.jsonl"), sleep=time.sleep, clock=time.time,
+            before=None, broken=None) -> Run:
     """Inject, hold, revert, and record. The revert always runs, even if the
-    hold is interrupted, so ctrl-c never leaves a cluster broken."""
+    hold is interrupted, so ctrl-c never leaves a cluster broken.
+
+    before(run) runs just ahead of the inject, broken(run) at the end of the
+    hold while the fault is still in, which is when someone on call would be
+    looking."""
     run = Run(fault=fault.name, cloud=cloud, truth=fault.truth.as_dict())
+    if before:
+        before(run)
     fault.inject(kube, cloud)
     run.injected_at = clock()
     try:
         sleep(hold)
+        if broken:
+            broken(run)
     finally:
         run.revert_errors = fault.revert(kube, cloud)
         run.reverted_at = clock()
