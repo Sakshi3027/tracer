@@ -4,7 +4,7 @@ import sys
 import time
 from pathlib import Path
 
-from tracer import faults, load, runs
+from tracer import faults, load, runs, topology
 from tracer.kube import Kube
 from tracer.signals import changes, collect
 
@@ -37,13 +37,19 @@ def inject(a) -> int:
         state["start"] = time.time()
         print(f"run {run.id}: {a.warmup:.0f}s of normal traffic first")
         time.sleep(a.warmup)
-        state["baselines"] = {c: changes.snapshot(kube, c) for c in collect.CLOUDS
-                              if collect.reachable(kube, c)}
+        up = [c for c in collect.CLOUDS if collect.reachable(kube, c)]
+        state["baselines"] = {c: changes.snapshot(kube, c) for c in up}
+        # the map as it was before: a cloud that goes dark still has one
+        for c in up:
+            topology.save(topology.build(kube, c), RUNS / run.id / f"topology-before-{c}.json")
 
     def broken(run):
         sig = collect.collect(kube, run.id, state["start"], time.time(),
                               state["baselines"], Path(a.router_log) if a.router_log else None)
         collect.save(sig, RUNS / run.id / "signals.json")
+        for c in collect.CLOUDS:
+            if collect.reachable(kube, c):
+                topology.save(topology.build(kube, c), RUNS / run.id / f"topology-{c}.json")
         print(f"collected {len(sig.events)} events and {len(sig.series)} series"
               + (f", {len(sig.errors)} collector errors" if sig.errors else ""))
 
@@ -65,6 +71,11 @@ def main(argv=None) -> int:
 
     sub.add_parser("faults", help="list the faults tracer can inject")
 
+    mp = sub.add_parser("map", help="print the service map of one cloud")
+    mp.add_argument("--cloud", default="aws", choices=["aws", "gcp"])
+    mp.add_argument("--mermaid", action="store_true", help="as a mermaid diagram")
+    mp.add_argument("--kubeconfig")
+
     inj = sub.add_parser("inject", help="break something on purpose, then put it back")
     inj.add_argument("fault", choices=sorted(faults.CATALOG))
     inj.add_argument("--cloud", default="aws", choices=["aws", "gcp"])
@@ -81,6 +92,15 @@ def main(argv=None) -> int:
     if a.cmd == "faults":
         for name, make in faults.CATALOG.items():
             print(f"{name:18} {make().summary}")
+        return 0
+    if a.cmd == "map":
+        topo = topology.build(Kube(a.kubeconfig), a.cloud)
+        if a.mermaid:
+            print(topo.mermaid())
+            return 0
+        for e in topo.edges:
+            state = "" if e.allowed else "  BLOCKED by network policy"
+            print(f"{e.src:30} -> {e.dst:18} :{e.port:6} {e.via}{state}")
         return 0
     return inject(a)
 
