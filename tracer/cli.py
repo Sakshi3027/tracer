@@ -1,4 +1,5 @@
 import argparse
+import fcntl
 import os
 import sys
 import time
@@ -23,6 +24,15 @@ def users(base: str, kube_cfg: str | None, cloud: str):
 
 
 def inject(a) -> int:
+    # one fault at a time: two at once make both runs worthless, since
+    # neither one's signals can be told apart from the other's
+    RUNS.mkdir(exist_ok=True)
+    lock = (RUNS / ".lock").open("w")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        print("another tracer inject is running; one fault at a time", file=sys.stderr)
+        return 2
     kube = Kube(a.kubeconfig)
     fault = faults.get(a.fault)
     print(f"injecting {fault.name} on {a.cloud}: {fault.summary}")
