@@ -40,17 +40,25 @@ def sig(events=(), series=()):
     return Signals("r", 0, 300, list(events), list(series))
 
 
-def test_new_warnings_count_old_ones_dont():
-    old = [Event(t, "aws", "k8s", "ledger", "ledger", "Unhealthy", "probe", 1) for t in (10, 200)]
-    new = [Event(250, "aws", "k8s", "data", "postgres-0", "Unhealthy", "probe", 3)]
+def test_new_log_lines_count_old_ones_dont():
+    old = [Event(t, "aws", "log", "ledger", "ledger", "log:error", "WARN slow", 1) for t in (10, 200)]
+    new = [Event(250, "aws", "log", "conveyor", "conveyor-api", "log:error", "ERROR db", 3)]
     out = detect.from_events(sig(old + new))
-    assert [(a.component, a.t) for a in out] == [("postgres-0", 250)]
+    assert [(a.component, a.t) for a in out] == [("conveyor-api", 250)]
     assert "(x3)" in out[0].detail
 
 
+def test_kubernetes_events_are_kept_as_collected():
+    # their novelty was judged against the snapshot at collection time
+    evs = [Event(10, "aws", "k8s", "data", "postgres-0", "Unhealthy", "probe", 1),
+           Event(250, "aws", "k8s", "data", "postgres-0", "Unhealthy", "probe", 3)]
+    [a] = detect.from_events(sig(evs))
+    assert a.t == 250 and "(x3)" in a.detail
+
+
 def test_a_warning_that_got_much_more_frequent_counts():
-    evs = [Event(10, "aws", "k8s", "ledger", "ledger", "BackOff", "x", 1),
-           Event(250, "aws", "k8s", "ledger", "ledger", "BackOff", "x", 40)]
+    evs = [Event(10, "aws", "log", "ledger", "ledger", "log:error", "x", 1),
+           Event(250, "aws", "log", "ledger", "ledger", "log:error", "x", 40)]
     [a] = detect.from_events(sig(evs))
     assert a.score > 5
 

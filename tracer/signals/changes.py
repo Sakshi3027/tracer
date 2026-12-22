@@ -58,7 +58,8 @@ def last_changed(obj: dict) -> float | None:
     return max(times) if times else None
 
 
-def snapshot(kube, cloud: str) -> dict[str, dict]:
+def snapshot(kube, cloud: str) -> dict:
+    """{"t": when, "objects": {ns/kind/name: {"fields", "changed"}}}"""
     snap: dict[str, dict] = {}
     for ns in NAMESPACES:
         for kind in (*WORKLOADS, "networkpolicies"):
@@ -69,11 +70,20 @@ def snapshot(kube, cloud: str) -> dict[str, dict]:
             for obj in items:
                 key = f"{ns}/{obj['kind']}/{obj['metadata']['name']}"
                 snap[key] = {"fields": flatten(obj), "changed": last_changed(obj)}
-    return snap
+    return {"t": time.time(), "objects": snap}
 
 
-def diff(cloud: str, before: dict, after: dict, now: float) -> list[Event]:
+def diff(cloud: str, before: dict, after: dict, now: float, since: float | None = None
+         ) -> list[Event]:
+    """Changes between two snapshots' objects. Whatever changed did so after
+    the first snapshot was taken (since), so no change time is earlier than
+    that, even when the object's own record of it got lost along the way."""
     out = []
+
+    def when(t: float | None) -> float:
+        t = t or now
+        return max(t, since) if since else t
+
     for key in sorted(set(before) | set(after)):
         ns, kind, name = key.split("/", 2)
         service = NAMESPACES[ns]
@@ -83,14 +93,14 @@ def diff(cloud: str, before: dict, after: dict, now: float) -> list[Event]:
                              f"{kind} {name} is gone (seen at collection, deleted some time before)"))
             continue
         if key not in before:
-            t = after[key]["changed"] or now
-            out.append(Event(t, cloud, "change", service, component, "created", f"{kind} {name}"))
+            out.append(Event(when(after[key]["changed"]), cloud, "change", service, component,
+                             "created", f"{kind} {name}"))
             continue
         a, b = before[key]["fields"], after[key]["fields"]
         changed = [f for f in sorted(set(a) | set(b)) if a.get(f) != b.get(f)]
         changed = [f for f in changed if f != "replicas" or kind != "Deployment"]  # the hpa's job
         if changed:
-            t = after[key]["changed"] or now
+            t = when(after[key]["changed"])
             detail = "; ".join(f"{f}: {a.get(f, '-')} -> {b.get(f, '-')}" for f in changed)
             out.append(Event(t, cloud, "change", service, component, "config-changed",
                              f"{kind} {name}: {detail}"[:500]))
@@ -138,5 +148,6 @@ def collect(kube, cloud: str, start: float, end: float,
             baseline: dict | None = None) -> list[Event]:
     events = revisions(kube, cloud, start, end) + argo_syncs(kube, cloud, start, end)
     if baseline is not None:
-        events += diff(cloud, baseline, snapshot(kube, cloud), time.time())
+        now = snapshot(kube, cloud)
+        events += diff(cloud, baseline["objects"], now["objects"], now["t"], baseline["t"])
     return sorted(events, key=lambda e: e.t)

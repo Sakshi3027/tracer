@@ -170,3 +170,10 @@ def test_a_warning_already_firing_at_the_snapshot_is_dropped():
     later = k8s_event("u2", 502, "2026-12-22T06:00:00Z", "2026-12-22T10:01:00Z", "FailedGetResourceMetric", "hello")
     assert kube_events.collect(EventCluster([later]), "aws", T("2026-12-22T09:58:00Z"),
                                T("2026-12-22T10:02:00Z"), base) == []
+
+
+def test_a_change_is_never_older_than_the_snapshot_it_was_found_against():
+    before = {"data/StatefulSet/kafka": {"fields": {"replicas": "1"}, "changed": 100.0}}
+    after = {"data/StatefulSet/kafka": {"fields": {"replicas": "0"}, "changed": 100.0}}
+    [e] = changes.diff("aws", before, after, now=900.0, since=500.0)
+    assert e.t == 500.0 and "replicas: 1 -> 0" in e.detail

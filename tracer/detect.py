@@ -266,7 +266,9 @@ def from_events(sig: Signals) -> list[Anomaly]:
         # per second, so a short "after" isn't penalised against a long "before"
         rate_before = before / max(early - sig.start, 1)
         rate_after = n_after / max(sig.end - early, 1)
-        if before and rate_after < 5 * rate_before:
+        # kubernetes events were already judged against the snapshot taken
+        # before the fault when they were collected; logs have no such snapshot
+        if source == "log" and before and rate_after < 5 * rate_before:
             continue  # it was already happening this often
         first = min(after, key=lambda e: e.t)
         score = min(Z * 2 if not before else rate_after / max(rate_before, 1e-9), 100.0)
