@@ -41,11 +41,18 @@ def flatten(obj: dict) -> dict[str, str]:
     return out
 
 
+# controllers that rewrite an object as part of their normal job; their
+# writes follow a change, they aren't one
+CONTROLLERS = {"rollouts-controller", "k3s", "kube-controller-manager", "kubelet"}
+
+
 def last_changed(obj: dict) -> float | None:
-    # status writes (ready counts, conditions) happen all the time; only a
-    # write to the object itself is a change
+    """When someone (kubectl, argo cd, terraform, a person) last wrote the
+    object. Status writes happen all the time and controller writes follow a
+    change, so neither counts."""
     fields = obj.get("metadata", {}).get("managedFields", [])
-    times = [ts(m.get("time")) for m in fields if not m.get("subresource")]
+    times = [ts(m.get("time")) for m in fields
+             if not m.get("subresource") and m.get("manager") not in CONTROLLERS]
     times = [t for t in times if t]
     return max(times) if times else None
 
@@ -55,7 +62,7 @@ def snapshot(kube, cloud: str) -> dict[str, dict]:
     for ns in NAMESPACES:
         for kind in (*WORKLOADS, "networkpolicies"):
             try:
-                items = kube.get_json(cloud, "-n", ns, kind)["items"]
+                items = kube.get_json(cloud, "-n", ns, kind, "--show-managed-fields")["items"]
             except Exception:  # noqa: BLE001  (no rollouts crd on a cluster is fine)
                 continue
             for obj in items:

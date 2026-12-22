@@ -70,7 +70,7 @@ def collect(kube, cloud: str, start: float, end: float) -> list[Event]:
                     runs.append(True)  # the crashed run's last words
                 for previous in runs:
                     args = ["-n", ns, "logs", name, "-c", c["name"], "--timestamps",
-                            f"--since-time={since}", "--tail=3000"]
+                            f"--since-time={since}"]
                     if previous:
                         args.append("--previous")
                     try:

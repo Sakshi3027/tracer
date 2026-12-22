@@ -121,9 +121,10 @@ def test_an_unreachable_cloud_is_itself_a_signal(tmp_path):
     assert isinstance(Signals.from_dict(sig.to_dict()), Signals)
 
 
-def test_change_time_ignores_status_writes():
+def test_change_time_ignores_status_and_controller_writes():
     obj = {"metadata": {"managedFields": [
         {"manager": "kubectl-patch", "operation": "Update", "time": "2026-12-22T10:00:00Z"},
         {"manager": "k3s", "operation": "Update", "subresource": "status", "time": "2026-12-22T10:05:00Z"},
+        {"manager": "rollouts-controller", "operation": "Update", "time": "2026-12-22T10:06:00Z"},
     ]}}
     assert changes.last_changed(obj) == kube_events.ts("2026-12-22T10:00:00Z")
