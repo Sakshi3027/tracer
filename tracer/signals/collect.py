@@ -25,7 +25,7 @@ def reachable(kube, cloud: str) -> bool:
 
 
 def collect(kube, run_id: str, start: float, end: float, baselines: dict | None = None,
-            router_log: Path | None = None) -> Signals:
+            router_log: Path | None = None, event_baselines: dict | None = None) -> Signals:
     sig = Signals(run_id, start, end)
     for cloud in CLOUDS:
         if not reachable(kube, cloud):
@@ -34,7 +34,8 @@ def collect(kube, run_id: str, start: float, end: float, baselines: dict | None 
             continue
         jobs = {
             "metrics": lambda c=cloud: sig.series.extend(prometheus.collect(kube, c, start, end)),
-            "events": lambda c=cloud: sig.events.extend(kube_events.collect(kube, c, start, end)),
+            "events": lambda c=cloud: sig.events.extend(
+                kube_events.collect(kube, c, start, end, (event_baselines or {}).get(c))),
             "changes": lambda c=cloud: sig.events.extend(
                 changes.collect(kube, c, start, end, (baselines or {}).get(c))),
             "logs": lambda c=cloud: sig.events.extend(logs.collect(kube, c, start, end)),

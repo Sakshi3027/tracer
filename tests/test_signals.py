@@ -136,3 +136,37 @@ def test_a_scale_is_a_change():
         {"manager": "kubectl", "operation": "Update", "subresource": "scale", "time": "2026-12-22T10:00:00Z"},
     ]}}
     assert changes.last_changed(obj) == kube_events.ts("2026-12-22T10:00:00Z")
+
+
+class EventCluster:
+    def __init__(self, items):
+        self.items = items
+
+    def get_json(self, cloud, *args):
+        return {"items": self.items}
+
+
+def k8s_event(uid, count, first, last, reason="Unhealthy", name="postgres-0"):
+    return {"metadata": {"namespace": "data", "uid": uid}, "type": "Warning", "reason": reason,
+            "count": count, "message": "probe failed",
+            "firstTimestamp": first, "lastTimestamp": last,
+            "involvedObject": {"kind": "Pod", "name": name}}
+
+
+def test_an_event_reused_from_an_earlier_incident_starts_at_its_new_run():
+    T = kube_events.ts
+    old = k8s_event("u1", 10, "2026-12-22T08:00:00Z", "2026-12-22T08:05:00Z")
+    base = kube_events.snapshot(EventCluster([old]), "aws", T("2026-12-22T10:00:00Z"))
+    now = k8s_event("u1", 13, "2026-12-22T08:00:00Z", "2026-12-22T10:01:00Z")
+    [e] = kube_events.collect(EventCluster([now]), "aws", T("2026-12-22T09:58:00Z"),
+                              T("2026-12-22T10:02:00Z"), base)
+    assert e.count == 3 and T("2026-12-22T10:00:00Z") <= e.t < T("2026-12-22T10:01:00Z")
+
+
+def test_a_warning_already_firing_at_the_snapshot_is_dropped():
+    T = kube_events.ts
+    hpa = k8s_event("u2", 500, "2026-12-22T06:00:00Z", "2026-12-22T09:59:30Z", "FailedGetResourceMetric", "hello")
+    base = kube_events.snapshot(EventCluster([hpa]), "aws", T("2026-12-22T10:00:00Z"))
+    later = k8s_event("u2", 502, "2026-12-22T06:00:00Z", "2026-12-22T10:01:00Z", "FailedGetResourceMetric", "hello")
+    assert kube_events.collect(EventCluster([later]), "aws", T("2026-12-22T09:58:00Z"),
+                               T("2026-12-22T10:02:00Z"), base) == []

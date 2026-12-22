@@ -7,7 +7,7 @@ from pathlib import Path
 
 from tracer import detect, faults, load, runs, topology
 from tracer.kube import Kube
-from tracer.signals import changes, collect
+from tracer.signals import changes, collect, kube_events
 
 RUNS = Path("runs")
 
@@ -54,13 +54,15 @@ def inject(a) -> int:
         time.sleep(a.warmup)
         up = [c for c in collect.CLOUDS if collect.reachable(kube, c)]
         state["baselines"] = {c: changes.snapshot(kube, c) for c in up}
+        state["events"] = {c: kube_events.snapshot(kube, c, time.time()) for c in up}
         # the map as it was before: a cloud that goes dark still has one
         for c in up:
             topology.save(topology.build(kube, c), RUNS / run.id / f"topology-before-{c}.json")
 
     def broken(run):
         sig = collect.collect(kube, run.id, state["start"], time.time(),
-                              state["baselines"], Path(a.router_log) if a.router_log else None)
+                              state["baselines"], Path(a.router_log) if a.router_log else None,
+                              state["events"])
         collect.save(sig, RUNS / run.id / "signals.json")
         for c in collect.CLOUDS:
             if collect.reachable(kube, c):
