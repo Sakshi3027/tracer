@@ -5,7 +5,7 @@ import sys
 import time
 from pathlib import Path
 
-from tracer import detect, faults, load, runs, topology
+from tracer import detect, faults, load, rank, runs, topology
 from tracer.kube import Kube
 from tracer.signals import changes, collect, kube_events
 
@@ -108,6 +108,42 @@ def show_detection(a) -> int:
     return 0
 
 
+def show_rank(a) -> int:
+    run = find_run(a.run)
+    d, cands = rank.rank_run(RUNS / run.id, run.cloud)
+    print(f"run {run.id}: {len(d.anomalies)} anomalies, {len(cands)} suspects")
+    for i, c in enumerate(cands[: a.top], 1):
+        what = f"{c.name} ({c.cloud})" + (f" [{', '.join(c.instances)}]" if c.instances else "")
+        print(f"\n{i}. {what}: {c.kind.replace('_', ' ')}   score {c.score}")
+        for e in c.evidence:
+            print(f"   - {e}")
+    return 0
+
+
+def show_score(a) -> int:
+    rows, seen = [], a.since is None
+    for run in runs.load(RUNS / "runs.jsonl"):
+        if not seen:
+            seen = run.id.startswith(a.since)
+            continue
+        if not (RUNS / run.id / "topology-before-aws.json").exists():
+            continue  # from before tracer kept maps
+        _, cands = rank.rank_run(RUNS / run.id, run.cloud)
+        pos = next((i for i, c in enumerate(cands, 1) if rank.matches(c, run.truth, run.cloud)), None)
+        kind_ok = bool(cands) and pos == 1 and cands[0].kind == run.truth["kind"]
+        rows.append((run, pos, kind_ok, cands[0] if cands else None))
+    print(f"{'run':13} {'fault':17} {'rank':5} {'kind':5} tracer's answer")
+    for run, pos, kind_ok, top in rows:
+        ans = f"{top.name}: {top.kind}" if top else "-"
+        print(f"{run.id:13} {run.fault:17} {pos or '-'!s:5} {'ok' if kind_ok else '':5} {ans}")
+    n = len(rows) or 1
+    print(f"\ntop-1 {sum(p == 1 for _, p, _, _ in rows)}/{len(rows)}, "
+          f"top-3 {sum(bool(p) and p <= 3 for _, p, _, _ in rows)}/{len(rows)}, "
+          f"cause and kind both right {sum(k for _, _, k, _ in rows)}/{len(rows)}"
+          f" ({100 * sum(p == 1 for _, p, _, _ in rows) / n:.0f}% top-1)")
+    return 0
+
+
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(prog="tracer")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -122,6 +158,13 @@ def main(argv=None) -> int:
     det = sub.add_parser("detect", help="what changed, and when, in a run")
     det.add_argument("run", help="run id (or a unique start of one)")
     det.add_argument("--all", action="store_true", help="include every log template")
+
+    rk = sub.add_parser("rank", help="the most likely causes of a run's incident, with evidence")
+    rk.add_argument("run")
+    rk.add_argument("--top", type=int, default=3)
+
+    sc = sub.add_parser("score", help="grade tracer's top answer against the truth of every run")
+    sc.add_argument("--since", help="only runs after this one (a held out set)")
 
     inj = sub.add_parser("inject", help="break something on purpose, then put it back")
     inj.add_argument("fault", choices=sorted(faults.CATALOG))
@@ -140,6 +183,10 @@ def main(argv=None) -> int:
         for name, make in faults.CATALOG.items():
             print(f"{name:18} {make().summary}")
         return 0
+    if a.cmd == "rank":
+        return show_rank(a)
+    if a.cmd == "score":
+        return show_score(a)
     if a.cmd == "detect":
         return show_detection(a)
     if a.cmd == "map":
