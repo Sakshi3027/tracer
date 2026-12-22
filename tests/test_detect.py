@@ -101,3 +101,11 @@ def test_ingress_series_are_user_facing():
 def test_a_warning_that_began_before_the_window_is_a_standing_condition():
     evs = [Event(-500, "aws", "k8s", "hello", "hello", "FailedGetResourceMetric", "hpa", 90)]
     assert detect.from_events(sig(evs)) == []
+
+
+def test_a_bad_series_that_appears_part_way_through_counts():
+    late = pts([0.8, 0.9, 0.85, 0.9], start=150)
+    t, detail, _ = detect.series_anomaly("cpu_throttled", late, end=210, start=0)
+    assert t == 150 and "appeared" in detail
+    # a new pod's memory appearing is just a new pod
+    assert detect.series_anomaly("memory_bytes", pts([2e8] * 4, start=150), end=210, start=0) is None

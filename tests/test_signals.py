@@ -128,3 +128,11 @@ def test_change_time_ignores_status_and_controller_writes():
         {"manager": "rollouts-controller", "operation": "Update", "time": "2026-12-22T10:06:00Z"},
     ]}}
     assert changes.last_changed(obj) == kube_events.ts("2026-12-22T10:00:00Z")
+
+
+def test_a_scale_is_a_change():
+    obj = {"metadata": {"managedFields": [
+        {"manager": "argocd-controller", "operation": "Apply", "time": "2026-12-22T08:00:00Z"},
+        {"manager": "kubectl", "operation": "Update", "subresource": "scale", "time": "2026-12-22T10:00:00Z"},
+    ]}}
+    assert changes.last_changed(obj) == kube_events.ts("2026-12-22T10:00:00Z")

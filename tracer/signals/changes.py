@@ -49,10 +49,11 @@ CONTROLLERS = {"rollouts-controller", "k3s", "kube-controller-manager", "kubelet
 def last_changed(obj: dict) -> float | None:
     """When someone (kubectl, argo cd, terraform, a person) last wrote the
     object. Status writes happen all the time and controller writes follow a
-    change, so neither counts."""
+    change, so neither counts. A scale is a change, even though it goes
+    through its own subresource."""
     fields = obj.get("metadata", {}).get("managedFields", [])
     times = [ts(m.get("time")) for m in fields
-             if not m.get("subresource") and m.get("manager") not in CONTROLLERS]
+             if m.get("subresource") != "status" and m.get("manager") not in CONTROLLERS]
     times = [t for t in times if t]
     return max(times) if times else None
 

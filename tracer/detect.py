@@ -114,8 +114,8 @@ def change_point(values: list[float], min_seg: int = 3) -> tuple[int, float, flo
     return k, fmean(values[:k]), fmean(values[k:]), pstdev(values[:k])
 
 
-def series_anomaly(name: str, points: list[tuple[float, float]], end: float, step: float = 15
-                   ) -> tuple[float, str, float] | None:
+def series_anomaly(name: str, points: list[tuple[float, float]], end: float, step: float = 15,
+                   start: float | None = None) -> tuple[float, str, float] | None:
     """(onset, description, score) when a series shifted or went silent."""
     direction, floor_abs, floor_rel = RULES.get(name, (0, 0.0, 0.5))
     pts = [(t, v) for t, v in points if not math.isnan(v) and not math.isinf(v)]
@@ -125,6 +125,13 @@ def series_anomaly(name: str, points: list[tuple[float, float]], end: float, ste
     # it reported for a while and then stopped: a hung or dead target
     if end - last_t > 4 * step and len(pts) >= 6:
         return last_t, f"stopped reporting (last value {pts[-1][1]:.3g})", Z * 2
+    # it only exists since part way through: cpu throttling has no series at
+    # all until a quota bites, a new pod's metrics start when it does
+    first_t = pts[0][0]
+    if direction > 0 and start is not None and first_t - start > 4 * step:
+        level = fmean(v for _, v in pts)
+        if level >= floor_abs and level > 0:
+            return first_t, f"appeared at {level:.3g}", Z * 2
     cp = change_point([v for _, v in pts])
     if cp is None:
         return None
@@ -145,7 +152,7 @@ def series_anomaly(name: str, points: list[tuple[float, float]], end: float, ste
 def from_series(sig: Signals) -> list[Anomaly]:
     out = []
     for s in sig.series:
-        hit = series_anomaly(s.name, s.points, sig.end)
+        hit = series_anomaly(s.name, s.points, sig.end, start=sig.start)
         if hit:
             t, detail, score = hit
             out.append(Anomaly(t, s.cloud, s.service, s.component, s.name, "metric",
