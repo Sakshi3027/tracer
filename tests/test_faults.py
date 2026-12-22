@@ -74,13 +74,31 @@ def test_failed_inject_undoes_what_it_already_did():
 
 
 def test_revert_keeps_going_past_a_failed_step():
-    kube = FakeKube({"deployment/ledger": {"kind": "Deployment", "metadata": {}, "spec": {}}})
-    f = faults.get("cpu-throttle")
+    kube = FakeKube({"deployment/ledger-activity": {"kind": "Deployment", "metadata": {}, "spec": {}}})
+    f = faults.get("oom")
     f.inject(kube, "aws")
     kube.fail_on = "replace"
     errors = f.revert(kube, "aws")
-    assert len(errors) == 1 and "patch ledger/deployment/ledger" in errors[0]
+    assert len(errors) == 1 and "patch ledger/deployment/ledger-activity" in errors[0]
     assert any('"selfHeal": true' in " ".join(map(str, c)) for c in kube.calls)
+
+
+def test_throttle_puts_back_each_containers_own_quota():
+    kube = FakeKube()
+    kube.node = lambda cloud, script: (kube.calls.append(("node", cloud, script)) or
+                                       "v1 /sys/fs/cgroup/cpu/a -1\nv2 /sys/fs/cgroup/b max\n")
+    f = faults.get("cpu-throttle")
+    f.inject(kube, "aws")
+    f.revert(kube, "aws")
+    do, undo = kube.calls[0][2], kube.calls[1][2]
+    assert "echo 2000 > $cg/cpu.cfs_quota_us" in do and 'echo "2000 100000" > $cg/cpu.max' in do
+    assert "echo -1 > /sys/fs/cgroup/cpu/a/cpu.cfs_quota_us" in undo
+    assert 'echo "max 100000" > /sys/fs/cgroup/b/cpu.max' in undo
+
+
+def test_throttle_with_nothing_running_fails_the_inject():
+    with pytest.raises(RuntimeError, match="no running ledger"):
+        faults.get("cpu-throttle").inject(FakeKube(), "aws")
 
 
 def test_freeze_targets_one_container_by_cgroup():
@@ -92,8 +110,8 @@ def test_freeze_targets_one_container_by_cgroup():
     assert len(scripts) == 2
     assert "io.kubernetes.pod.name=postgres-0" in scripts[0]
     assert "io.kubernetes.pod.namespace=data" in scripts[0]
-    assert scripts[0].endswith("cgroup.freeze") and "echo 1 >" in scripts[0]
-    assert "echo 0 >" in scripts[1]
+    assert "echo FROZEN >" in scripts[0] and "echo 1 >" in scripts[0]
+    assert "echo THAWED >" in scripts[1] and "echo 0 >" in scripts[1]
 
 
 def test_scale_zero_puts_back_the_old_count():

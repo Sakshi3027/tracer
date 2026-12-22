@@ -17,6 +17,7 @@ from tracer.faults.base import (
     PauseCloud,
     PauseSelfHeal,
     ScaleZero,
+    Throttle,
     Truth,
 )
 
@@ -48,7 +49,7 @@ def bad_config() -> Fault:
     # the rollout sits stuck while the old pods carry on
     return Fault(
         name="bad-config",
-        summary="ledger deploy with a wrong database password, rollout stuck",
+        summary="ledger deploy with a wrong database password; stuck, old pods keep serving",
         truth=Truth("ledger", "ledger", "bad_config"),
         steps=[
             PauseSelfHeal("payments-ledger"),
@@ -60,48 +61,48 @@ def bad_config() -> Fault:
     )
 
 
-def image_pull() -> Fault:
+def quorum_loss() -> Fault:
+    # two of three raft-kv nodes hang. the last one can't win an election or
+    # commit a write on its own. (a bad image tag would be the classic
+    # version of this, but the orbitops admission policy refuses any image
+    # ci didn't sign, so that one never gets as far as an outage)
     return Fault(
-        name="image-pull",
-        summary="raft-kv rolls to an image tag that doesn't exist",
-        truth=Truth("raft-kv", "raft-kv", "image_pull"),
+        name="quorum-loss",
+        summary="two of three raft-kv nodes hang; writes stop",
+        truth=Truth("raft-kv", "raft-kv", "quorum_loss"),
         steps=[
-            PauseSelfHeal("raft-kv"),
-            Patch("raft-kv", "statefulset/raft-kv", [
-                {"op": "replace", "path": f"{_container()}/image",
-                 "value": "ghcr.io/sakshi3027/raft-kv:sha-doesnotexist"},
-            ]),
+            Freeze("raft-kv", "raft-kv-0", "raft-kv"),
+            Freeze("raft-kv", "raft-kv-1", "raft-kv"),
         ],
     )
 
 
 def oom() -> Fault:
+    # a release lowers the activity service's memory limit below what its jvm
+    # needs, and replaces every pod at once instead of rolling, so there is no
+    # old pod left to carry the traffic
     return Fault(
         name="oom",
-        summary="conveyor workers get a memory limit they can't start under",
-        truth=Truth("conveyor", "conveyor-worker", "oom"),
+        summary="ledger activity gets a memory limit its jvm can't fit in, all pods at once",
+        truth=Truth("ledger", "ledger-activity", "oom"),
         steps=[
-            PauseSelfHeal("conveyor"),
-            Patch("conveyor", "deployment/conveyor-worker", [
-                {"op": "add", "path": f"{_container()}/resources/requests/memory", "value": "8Mi"},
-                {"op": "add", "path": f"{_container()}/resources/limits/memory", "value": "8Mi"},
+            PauseSelfHeal("payments-ledger"),
+            Patch("ledger", "deployment/ledger-activity", [
+                {"op": "add", "path": "/spec/strategy", "value": {"type": "Recreate"}},
+                {"op": "add", "path": f"{_container()}/resources/requests/memory", "value": "96Mi"},
+                {"op": "add", "path": f"{_container()}/resources/limits/memory", "value": "96Mi"},
             ]),
         ],
     )
 
 
 def cpu_throttle() -> Fault:
+    # nothing in the pod spec changes; the ledger just gets slow
     return Fault(
         name="cpu-throttle",
-        summary="ledger squeezed to a sliver of a cpu, slow rather than down",
+        summary="the running ledger containers lose almost all their cpu, slow rather than down",
         truth=Truth("ledger", "ledger", "cpu_throttle"),
-        steps=[
-            PauseSelfHeal("payments-ledger"),
-            Patch("ledger", "deployment/ledger", [
-                {"op": "add", "path": f"{_container()}/resources/requests/cpu", "value": "20m"},
-                {"op": "add", "path": f"{_container()}/resources/limits/cpu", "value": "20m"},
-            ]),
-        ],
+        steps=[Throttle("ledger", "ledger", millicores=20)],
     )
 
 
@@ -133,14 +134,14 @@ def kafka_down() -> Fault:
         name="kafka-down",
         summary="kafka goes away; the ledger's activity feed stalls",
         truth=Truth("ledger", "kafka", "down"),
-        steps=[ScaleZero("data", "statefulset/kafka")],
+        steps=[PauseSelfHeal("data"), ScaleZero("data", "statefulset/kafka")],
     )
 
 
 def raft_node_freeze() -> Fault:
     return Fault(
         name="raft-node-freeze",
-        summary="one raft-kv node hangs; the cluster keeps quorum",
+        summary="one raft-kv node hangs; the cluster keeps quorum and should barely notice",
         truth=Truth("raft-kv", "raft-kv-0", "frozen"),
         steps=[Freeze("raft-kv", "raft-kv-0", "raft-kv")],
     )
@@ -157,7 +158,7 @@ def cloud_down() -> Fault:
 
 CATALOG: dict[str, Callable[[], Fault]] = {
     f().name: f
-    for f in (bad_release, bad_config, image_pull, oom, cpu_throttle,
+    for f in (bad_release, bad_config, quorum_loss, oom, cpu_throttle,
               db_freeze, network_cut, kafka_down, raft_node_freeze, cloud_down)
 }
 
