@@ -7,6 +7,7 @@ dependencies = []
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "ruff>=0.6"]
+raft = ["grpcio>=1.60"]
 
 [project.scripts]
 tracer = "tracer.cli:main"

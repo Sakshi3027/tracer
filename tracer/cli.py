@@ -14,6 +14,11 @@ RUNS = Path("runs")
 
 def users(base: str, kube_cfg: str | None, cloud: str):
     out = [load.ConveyorUser(base), load.HelloUser(base)]
+    try:
+        from tracer.raftuser import RaftUser
+        out.append(RaftUser(cloud, kube_cfg))
+    except ImportError:
+        print("no grpcio, so no raft-kv traffic (pip install tracer[raft])", file=sys.stderr)
     token = os.environ.get("LEDGER_ADMIN_TOKEN")
     if token:
         ledger = load.LedgerUser.setup(base, token, cloud, kube_cfg)

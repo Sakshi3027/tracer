@@ -184,6 +184,9 @@ class Traffic:
         self._stop.set()
         for t in self._threads:
             t.join(timeout=10)
+        for u in self.users:
+            if hasattr(u, "close"):
+                u.close()
 
 
 def load_results(path: Path) -> list[Result]:
