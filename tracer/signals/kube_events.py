@@ -35,11 +35,16 @@ def from_k8s(cloud: str, item: dict) -> Event | None:
     component = workload_of(name) if obj.get("kind") == "Pod" else name
     if obj.get("kind") == "ReplicaSet":
         component = name.rsplit("-", 1)[0]
-    t = (ts(item.get("lastTimestamp")) or ts(item.get("eventTime"))
-         or ts(item["metadata"].get("creationTimestamp")))
-    return Event(t, cloud, "k8s", service, component, item.get("reason", "?"),
-                 f"{obj.get('kind', '')}/{name}: {item.get('message', '')}"[:300],
-                 int(item.get("count") or 1))
+    # a repeating event is one object with a count: when it first happened
+    # is the onset, when it last happened says whether it is still going
+    first = (ts(item.get("firstTimestamp")) or ts(item.get("eventTime"))
+             or ts(item["metadata"].get("creationTimestamp")))
+    last = ts(item.get("lastTimestamp")) or first
+    e = Event(first, cloud, "k8s", service, component, item.get("reason", "?"),
+              f"{obj.get('kind', '')}/{name}: {item.get('message', '')}"[:300],
+              int(item.get("count") or 1))
+    e.last = last
+    return e
 
 
 def collect(kube, cloud: str, start: float, end: float) -> list[Event]:
@@ -47,6 +52,9 @@ def collect(kube, cloud: str, start: float, end: float) -> list[Event]:
     out = []
     for item in items:
         e = from_k8s(cloud, item)
-        if e and start <= e.t <= end:
+        # still happening inside the window, whenever it began. one that began
+        # long before keeps its old start, so detection knows it isn't new
+        if e and e.last >= start and e.t <= end:
+            del e.last
             out.append(e)
     return sorted(out, key=lambda e: e.t)

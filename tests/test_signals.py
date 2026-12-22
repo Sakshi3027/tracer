@@ -15,11 +15,12 @@ def test_k8s_events_keep_warnings_and_rollout_moves_only_in_prod():
     def ev(ns, kind, reason, name="ledger-6f97d87c97-55jdx", obj="Pod"):
         return {"metadata": {"namespace": ns, "creationTimestamp": "2026-12-22T10:00:00Z"},
                 "type": kind, "reason": reason, "count": 7, "message": "Back-off restarting",
+                "firstTimestamp": "2026-12-22T10:00:01Z",
                 "lastTimestamp": "2026-12-22T10:00:05Z",
                 "involvedObject": {"kind": obj, "name": name}}
     e = kube_events.from_k8s("aws", ev("ledger", "Warning", "BackOff"))
     assert (e.service, e.component, e.kind, e.count) == ("ledger", "ledger", "BackOff", 7)
-    assert e.t == kube_events.ts("2026-12-22T10:00:05Z")
+    assert e.t == kube_events.ts("2026-12-22T10:00:01Z")  # the first, not the latest, repeat
     assert kube_events.from_k8s("aws", ev("ledger-staging", "Warning", "BackOff")) is None
     assert kube_events.from_k8s("aws", ev("ledger", "Normal", "Pulling")) is None
     rs = kube_events.from_k8s("aws", ev("ledger", "Normal", "SuccessfulCreate",

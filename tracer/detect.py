@@ -209,6 +209,8 @@ def from_events(sig: Signals) -> list[Anomaly]:
     for (source, cloud, service, component, kind, key), evs in groups.items():
         before = sum(e.count for e in evs if e.t < early)
         after = [e for e in evs if e.t >= early]
+        if any(e.t < sig.start for e in evs):
+            continue  # began before the window: a standing condition, not this incident
         n_after = sum(e.count for e in after)
         if not after:
             continue
@@ -263,3 +265,7 @@ def load_run(run_dir: Path, user_cloud: str = "aws") -> Detection:
                   for p in paths]
         topos[cloud] = tuple(loaded)
     return detect(sig, load_results(run_dir / "traffic.jsonl"), topos, user_cloud)
+
+
+def save(d: Detection, path: Path) -> None:
+    path.write_text(json.dumps(d.to_dict()))

@@ -96,3 +96,8 @@ def test_ingress_series_are_user_facing():
                pts([0, 0, 0, 0, 0, 0, 0.9, 0.9, 0.9, 0.9]))
     [a] = detect.from_series(sig(series=[s]))
     assert a.user_facing
+
+
+def test_a_warning_that_began_before_the_window_is_a_standing_condition():
+    evs = [Event(-500, "aws", "k8s", "hello", "hello", "FailedGetResourceMetric", "hpa", 90)]
+    assert detect.from_events(sig(evs)) == []
