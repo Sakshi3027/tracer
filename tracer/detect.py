@@ -114,6 +114,29 @@ def change_point(values: list[float], min_seg: int = 3) -> tuple[int, float, flo
     return k, fmean(values[:k]), fmean(values[k:]), pstdev(values[:k])
 
 
+def bump(values: list[float], min_len: int = 2) -> tuple[int, int, float, float, float] | None:
+    """The stretch that stands out most from the rest of the series and then
+    ends: (start, end, mean inside, mean outside, spread outside). A hung pod
+    that kubernetes restarts gives a dip like this, not a step."""
+    n = len(values)
+    best = None
+    for i in range(1, n - min_len + 1):  # needs at least one normal point first
+        for j in range(i + min_len, n + 1):
+            inside = values[i:j]
+            outside = values[:i] + values[j:]
+            if len(outside) < 3:
+                continue
+            length = j - i
+            stat = abs(fmean(inside) - fmean(outside)) * math.sqrt(length * (n - length) / n)
+            if best is None or stat > best[0]:
+                best = (stat, i, j)
+    if best is None:
+        return None
+    _, i, j = best
+    outside = values[:i] + values[j:]
+    return i, j, fmean(values[i:j]), fmean(outside), pstdev(outside)
+
+
 def series_anomaly(name: str, points: list[tuple[float, float]], end: float, step: float = 15,
                    start: float | None = None) -> tuple[float, str, float] | None:
     """(onset, description, score) when a series shifted or went silent."""
@@ -132,21 +155,42 @@ def series_anomaly(name: str, points: list[tuple[float, float]], end: float, ste
         level = fmean(v for _, v in pts)
         if level >= floor_abs and level > 0:
             return first_t, f"appeared at {level:.3g}", Z * 2
-    cp = change_point([v for _, v in pts])
-    if cp is None:
+    values = [v for _, v in pts]
+
+    def graded(before: float, after: float, spread: float) -> float | None:
+        shift = after - before
+        if direction and math.copysign(1, shift) != direction:
+            return None
+        if abs(shift) < floor_abs or abs(shift) < floor_rel * abs(before):
+            return None
+        score = abs(shift) / max(spread, floor_rel * abs(before), 1e-9)
+        return score if score >= Z else None
+
+    found = []
+    cp = change_point(values)
+    if cp:
+        k, before, after, spread = cp
+        if (score := graded(before, after, spread)) is not None:
+            word = "rose" if after > before else "fell"
+            found.append((score, pts[k][0], f"{word} from {before:.3g} to {after:.3g}"))
+    b = bump(values)
+    if b and b[1] < len(values):  # it came back; a bump that runs to the end is a step
+        i, j, inside, outside, spread = b
+        # every point in the stretch has to be out of line, not just its average
+        need = max(floor_abs, abs(inside - outside) / 2)
+        if not all(abs(v - outside) >= need for v in values[i:j]):
+            b = None
+    if b and b[1] < len(values):
+        i, j, inside, outside, spread = b
+        if (score := graded(outside, inside, spread)) is not None:
+            word = "rose" if inside > outside else "fell"
+            secs = pts[j][0] - pts[i][0]
+            found.append((score, pts[i][0],
+                          f"{word} from {outside:.3g} to {inside:.3g} for {secs:.0f}s, then recovered"))
+    if not found:
         return None
-    k, before, after, spread = cp
-    shift = after - before
-    if direction and math.copysign(1, shift) != direction:
-        return None
-    noise = max(spread, floor_rel * abs(before), 1e-9)
-    if abs(shift) < floor_abs or abs(shift) < floor_rel * abs(before):
-        return None
-    score = abs(shift) / noise
-    if score < Z:
-        return None
-    word = "rose" if shift > 0 else "fell"
-    return pts[k][0], f"{word} from {before:.3g} to {after:.3g}", round(min(score, 100.0), 1)
+    score, t, detail = max(found)
+    return t, detail, round(min(score, 100.0), 1)
 
 
 def from_series(sig: Signals) -> list[Anomaly]:

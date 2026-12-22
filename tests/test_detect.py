@@ -109,3 +109,14 @@ def test_a_bad_series_that_appears_part_way_through_counts():
     assert t == 150 and "appeared" in detail
     # a new pod's memory appearing is just a new pod
     assert detect.series_anomaly("memory_bytes", pts([2e8] * 4, start=150), end=210, start=0) is None
+
+
+def test_a_dip_that_recovers_is_an_anomaly():
+    # two pods hung, kubernetes restarted them, they came back
+    values = [1, 1, 1, 1, 1, 1, 0, 0, 1, 1]
+    t, detail, _ = detect.series_anomaly("scrape_up", pts(values), end=150)
+    assert t == 90 and "then recovered" in detail
+
+
+def test_a_one_point_blip_is_not():
+    assert detect.series_anomaly("scrape_up", pts([1, 1, 1, 1, 0, 1, 1, 1, 1]), end=135) is None
