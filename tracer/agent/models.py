@@ -24,7 +24,7 @@ class Groq:
     url = "https://api.groq.com/openai/v1/chat/completions"
 
     def __init__(self, model: str | None = None, api_key: str | None = None, timeout: int = 60):
-        self.model = model or os.environ.get("TRACER_MODEL", "llama-3.3-70b-versatile")
+        self.model = model or os.environ.get("TRACER_MODEL", "openai/gpt-oss-120b")
         self.key = api_key or os.environ.get("GROQ_API_KEY")
         self.timeout = timeout
         if not self.key:
@@ -39,7 +39,9 @@ class Groq:
                            "tool_choice": "auto", "temperature": 0}).encode()
         for attempt in range(4):
             req = urllib.request.Request(self.url, data=body, method="POST", headers={
-                "Authorization": f"Bearer {self.key}", "Content-Type": "application/json"})
+                "Authorization": f"Bearer {self.key}", "Content-Type": "application/json",
+                # cloudflare in front of groq turns away python's default user agent
+                "User-Agent": "tracer/0.1 (+https://github.com/Sakshi3027/tracer)"})
             try:
                 with urllib.request.urlopen(req, timeout=self.timeout) as r:
                     data = json.loads(r.read())
