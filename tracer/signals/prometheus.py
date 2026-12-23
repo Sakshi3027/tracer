@@ -72,9 +72,9 @@ QUERIES = {
 
 def label_series(name: str, cloud: str, metric: dict, points) -> Series | None:
     if "ingress" in metric:
-        name = metric.get("host") or metric["ingress"]
-        service = INGRESS_SERVICE.get(name, INGRESS_SERVICE.get(metric["ingress"]))
-        component = f"ingress/{name}"
+        entry = metric.get("host") or metric["ingress"]
+        service = INGRESS_SERVICE.get(entry, INGRESS_SERVICE.get(metric["ingress"]))
+        component = f"ingress/{entry}"
     else:
         service = NAMESPACES.get(metric.get("namespace", ""))
         pod = metric.get("pod")

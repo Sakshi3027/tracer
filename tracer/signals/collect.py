@@ -56,5 +56,27 @@ def save(sig: Signals, path: Path) -> None:
     path.write_text(json.dumps(sig.to_dict()))
 
 
+FRONT_DOOR = ("requests", "error_ratio", "p95_seconds")
+
+
+def repair_names(sig: Signals) -> Signals:
+    """Runs collected between two versions named their front door series
+    after the host instead of the metric. The collector always writes the
+    three in the same order, so the names can be put back: per entry point,
+    requests, then the error ratio (which never goes above 1), then p95."""
+    seen: dict[tuple[str, str], list] = {}
+    for s in sig.series:
+        if s.name.endswith(".orbit.local"):
+            seen.setdefault((s.cloud, s.component), []).append(s)
+    for group in seen.values():
+        names = list(FRONT_DOOR)
+        for s in group:
+            name = names.pop(0) if names else "p95_seconds"
+            if name == "error_ratio" and any(v > 1.0001 for _, v in s.points):
+                name = names.pop(0) if names else "p95_seconds"  # no error ratio for this one
+            s.name = name
+    return sig
+
+
 def load(path: Path) -> Signals:
-    return Signals.from_dict(json.loads(path.read_text()))
+    return repair_names(Signals.from_dict(json.loads(path.read_text())))

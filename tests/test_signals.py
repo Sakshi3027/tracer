@@ -102,7 +102,7 @@ def test_series_labels():
     assert (s.service, s.component, s.points) == ("ledger", "ingress/ledger-activity", [(1.0, 0.5)])
     s = prometheus.label_series("p95_seconds", "aws",
                                 {"ingress": "ledger", "host": "activity.orbit.local"}, [[1, "2"]])
-    assert (s.service, s.component) == ("ledger", "ingress/activity.orbit.local")
+    assert (s.name, s.service, s.component) == ("p95_seconds", "ledger", "ingress/activity.orbit.local")
     s = prometheus.label_series("memory_bytes", "gcp",
                                 {"namespace": "data", "pod": "postgres-0", "container": "postgres"},
                                 [[1, "10"]])
@@ -180,3 +180,11 @@ def test_a_change_is_never_older_than_the_snapshot_it_was_found_against():
     after = {"data/StatefulSet/kafka": {"fields": {"replicas": "0"}, "changed": 100.0}}
     [e] = changes.diff("aws", before, after, now=900.0, since=500.0)
     assert e.t == 500.0 and "replicas: 1 -> 0" in e.detail
+
+
+def test_front_door_names_are_repaired_on_load():
+    from tracer.signals.model import Series
+    bad = [Series("conveyor.orbit.local", "aws", "conveyor", "ingress/conveyor.orbit.local", [(1, v)])
+           for v in (2.5, 0.01, 0.3)]
+    sig = collect.repair_names(Signals("r", 0, 1, [], bad))
+    assert [s.name for s in sig.series] == ["requests", "error_ratio", "p95_seconds"]
