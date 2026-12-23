@@ -112,3 +112,17 @@ def test_a_suspect_in_a_cloud_where_nobody_was_hurt_is_unrelated():
     gcp = Topology("gcp", t.nodes, t.edges)
     c = rank.rank(d, {"aws": t, "gcp": gcp}, {"ledgerdb": 1})[0]
     assert (c.name, c.cloud, c.kind) == ("ledger", "aws", "cpu_throttle")
+
+
+def test_a_new_leader_is_a_reaction_not_a_second_broken_node():
+    # the frozen node was the leader: the others hold an election
+    d = Detection("r", 100, [
+        a(100, "users/put", "user_error_rate", "user", "raft-kv", user=True),
+        a(99, "raft-kv-0", "Unhealthy", "k8s", "raft-kv", "Liveness probe failed"),
+        a(120, "raft-kv-0", "scrape_up", detail="fell from 1 to 0 for 60s, then recovered"),
+        a(120, "raft-kv-2", "raft_leader", detail="rose from 0 to 1"),
+        a(120, "raft-kv-2", "raft_elections", detail="rose"),
+        a(135, "raft-kv-1", "raft_elections", detail="rose"),
+    ])
+    c = rank.rank(d, {"aws": topo()}, {"raft-kv": 3})[0]
+    assert (c.name, c.kind) == ("raft-kv-0", "frozen")

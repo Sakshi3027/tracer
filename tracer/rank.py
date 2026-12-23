@@ -89,15 +89,27 @@ def group(detection: Detection, workloads: set[str], replicas: dict[str, int]
                 max(a.t for a in anoms) - min(a.t for a in anoms) <= 30:
             by[("cloud", cloud)].extend(anoms)
     # a statefulset where only one of several pods is in trouble: that pod is
-    # the suspect (one raft node hung is a different story to two)
+    # the suspect (one raft node hung is a different story to two). a pod is
+    # in trouble when its own health says so; the others taking over (a new
+    # leader, an election) is them reacting, not breaking
     out = {}
     for (name, cloud), anoms in by.items():
-        pods = sorted({a.component for a in anoms if a.component != name
-                       and workload_of_instance(a.component, workloads) == name})
+        pods = sorted(troubled(anoms, name, workloads))
         if len(pods) == 1 and replicas.get(name, 1) > 1:
             name = pods[0]
         out[(name, cloud)] = anoms
     return out
+
+
+HEALTH = {"scrape_up", "Unhealthy", "Killing", "BackOff", "oom_events", "OOMKilling",
+          "cpu_throttled"}
+
+
+def troubled(anoms: list[Anomaly], workload: str, workloads: set[str]) -> set[str]:
+    """Pods of a statefulset whose own health went wrong."""
+    return {a.component for a in anoms if a.component != workload
+            and workload_of_instance(a.component, workloads) == workload
+            and a.signal in HEALTH}
 
 
 def infer_kind(name: str, anoms: list[Anomaly], instances: list[str], replicas: int) -> str:
@@ -189,8 +201,7 @@ def rank(detection: Detection, topologies: dict[str, Topology | None],
     for (name, cloud), anoms in groups.items():
         topo = topologies.get(cloud)
         onset = min(a.t for a in anoms)
-        instances = sorted({a.component for a in anoms
-                            if workload_of_instance(a.component, workloads) != a.component})
+        instances = sorted(troubled(anoms, workload_of_instance(name, workloads), workloads))
         base = workload_of_instance(name, workloads)
         kind = infer_kind(name, anoms, instances, replicas.get(base, 1))
         evidence = []
