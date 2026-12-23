@@ -6,6 +6,8 @@ It starts from the part of an incident that takes the longest: everything is red
 
 **20 out of 20 on fresh runs.** Every fault injected twice, in a shuffled order, on runs never used to build or tune it: tracer's first answer was the thing that broke, and it said what happened to it, every time. It beats every simple strategy, settles on the right answer a few seconds after users notice, and gets half of the faults it was never built for. [The full evaluation](docs/eval.md), including what it doesn't prove.
 
+**[Live demo](https://sakshi3027.github.io/tracer/)**: every evaluation run, with what users saw, the service map, the suspects and the evidence.
+
 ![An incident: postgres frozen](docs/img/incident-db-freeze.png)
 
 *A frozen database. Users see the job queue and the activity feed fail while ledger transfers carry on. Three services log errors; tracer names postgres, because all three need it and they broke together, and marks the rest as victims.*
