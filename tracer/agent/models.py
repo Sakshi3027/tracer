@@ -48,10 +48,21 @@ class Groq:
                 break
             except urllib.error.HTTPError as e:
                 # free tier rate limits: wait as long as it asks, a few times
+                detail = e.read()[:300]
+                # free tier rate limits: wait as long as it asks, a few times,
+                # unless that's longer than anyone investigating would wait
                 if e.code == 429 and attempt < 3:
-                    time.sleep(float(e.headers.get("retry-after") or 5 * (attempt + 1)))
+                    wait = float(e.headers.get("retry-after") or 5 * (attempt + 1))
+                    if wait > 60:
+                        raise ModelError(f"groq rate limit, retry in {wait:.0f}s") from e
+                    time.sleep(wait)
                     continue
-                raise ModelError(f"groq {e.code}: {e.read()[:300]!r}") from e
+                # a generation the api couldn't parse, or a call to a tool that
+                # doesn't exist, is a one-off: ask again once
+                if e.code == 400 and attempt == 0 and (b"failed_generation" in detail
+                                                       or b"Tool call validation" in detail):
+                    continue
+                raise ModelError(f"groq {e.code}: {detail!r}") from e
             except (urllib.error.URLError, TimeoutError) as e:
                 raise ModelError(f"groq unreachable: {e}") from e
         msg = data["choices"][0]["message"]

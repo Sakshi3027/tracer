@@ -133,9 +133,33 @@ REQUIRED = {"service_map": ["component"], "logs": ["component"],
             "kubectl": ["verb", "resource"]}
 
 
+VERDICT_FIELDS = {
+    "cause": "the component that broke first, exactly as named in the suspects, timeline or map",
+    "cloud": "aws or gcp",
+    "kind": "bad_release, bad_config, oom, cpu_throttle, frozen, quorum_loss, network_cut, down or unknown",
+    "confidence": "high, medium or low",
+    "evidence": "short facts from the tools that support the cause, one per line",
+    "ruled_out": "other suspects and why they aren't the cause, one per line",
+    "next_steps": "what the on-call engineer should do now, most urgent first, one per line",
+    "summary": "two sentences for the incident channel",
+}
+LISTS = ("evidence", "ruled_out", "next_steps")
+
+
+def verdict_schema() -> dict:
+    """Some models would rather hand in their answer as a tool call than as
+    text; this gives them one to call."""
+    props = {k: ({"type": "array", "items": {"type": "string"}, "description": v} if k in LISTS
+                 else {"type": "string", "description": v}) for k, v in VERDICT_FIELDS.items()}
+    return {"type": "function", "function": {
+        "name": "verdict", "description": "Give the final answer. Call this once, last.",
+        "parameters": {"type": "object", "properties": props,
+                       "required": ["cause", "cloud", "kind", "summary"]}}}
+
+
 def schemas() -> list[dict]:
     """The tools in the shape OpenAI-compatible chat apis (groq included) take."""
-    out = []
+    out = [verdict_schema()]
     for name, (fn, params) in TOOLS.items():
         out.append({"type": "function", "function": {
             "name": name, "description": (fn.__doc__ or "").strip(),

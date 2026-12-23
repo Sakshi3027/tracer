@@ -53,6 +53,14 @@ def test_the_tool_call_cap_forces_an_answer():
     assert "all the tool calls" in model.seen[-1][-1]["content"]
 
 
+def test_the_answer_can_come_as_a_tool_call():
+    # gpt-oss likes to call a tool for its answer, sometimes one called "json"
+    for name in ("verdict", "json"):
+        v = investigator.investigate(case(), Scripted([{"tool": "suspects"},
+                                                       {"tool": name, "args": VERDICT}]))
+        assert v["cause"] == "postgres" and v["fallback"] is False
+
+
 @pytest.mark.parametrize("answer,why", [
     ("I think it's the database", "json"),
     (json.dumps({**VERDICT, "cause": "the-mainframe"}), "isn't anything"),
@@ -95,7 +103,7 @@ def test_kubectl_only_reads():
 
 def test_tool_schemas_are_openai_shaped():
     s = tools.schemas()
-    assert {x["function"]["name"] for x in s} == set(tools.TOOLS)
+    assert {x["function"]["name"] for x in s} == set(tools.TOOLS) | {"verdict"}
     assert all(x["type"] == "function" and "parameters" in x["function"] for x in s)
 
 

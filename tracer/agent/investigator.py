@@ -48,7 +48,7 @@ suspect in a cloud where no user was hurt is usually background noise.
 Start with the suspects tool. Use the other tools to confirm or rule out the top suspects.
 You have at most {MAX_TOOL_CALLS} tool calls. Be quick: an engineer is waiting.
 
-Then answer with only a json object, no prose around it:
+Then give your answer with the verdict tool, or as only a json object with no prose around it:
 {{"cause": "<component, exactly as named in the suspects, timeline or map: e.g. postgres,
 conveyor-api, netpol/conveyor, raft-kv, raft-kv-0, cloud>",
 "cloud": "aws or gcp",
@@ -75,11 +75,17 @@ def build(model, case: Case):
         msgs = state["messages"]
         if state["tool_calls"] >= MAX_TOOL_CALLS:
             msgs = msgs + [{"role": "user",
-                            "content": "That's all the tool calls. Give the json verdict now."}]
+                            "content": "That's all the tool calls. Give the verdict now."}]
         try:
-            reply = model.complete(msgs, [] if state["tool_calls"] >= MAX_TOOL_CALLS else schema)
+            final = [tools.verdict_schema()]
+            reply = model.complete(msgs, final if state["tool_calls"] >= MAX_TOOL_CALLS else schema)
         except ModelError as e:
             return {**state, "error": str(e)}
+        # the answer handed in as a tool call ("json" is what some models
+        # call it when there's no such tool)
+        for c in reply["tool_calls"]:
+            if c["name"] in ("verdict", "json"):
+                return {**state, "raw": c["arguments"] or "{}"}
         if reply["tool_calls"] and state["tool_calls"] < MAX_TOOL_CALLS:
             msg = {"role": "assistant", "content": reply["content"] or "", "tool_calls": [
                 {"id": c["id"], "type": "function",

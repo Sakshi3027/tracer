@@ -193,7 +193,7 @@ def run_eval(a) -> int:
         from tracer.agent import models
         model = models.default()
     by_id = {r.id: r for r in runs.load(RUNS / "runs.jsonl")}
-    grades = [evaluate.grade(by_id[i], RUNS / i, model) for i in session["runs"]
+    grades = [evaluate.grade(by_id[i], RUNS / i, model, a.agent_saved) for i in session["runs"]
               if i in by_id and (RUNS / i / "signals.json").exists()]
     summary = evaluate.summarise(grades)
     out = evaluate.write(grades, summary, Path(a.out))
@@ -260,6 +260,8 @@ def main(argv=None) -> int:
     ev.add_argument("--grade-only", help="grade the runs of an earlier eval (its session file)")
     ev.add_argument("--resume", help="carry on an eval that was cut off (its session file)")
     ev.add_argument("--agent", action="store_true", help="also grade the investigator")
+    ev.add_argument("--agent-saved", action="store_true",
+                    help="grade the investigator only where it already ran (no model calls)")
     ev.add_argument("--out", default="docs")
     ev.add_argument("--warmup", type=float, default=90)
     ev.add_argument("--hold", type=float, default=150)

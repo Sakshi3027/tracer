@@ -50,7 +50,20 @@ class Grade:
     replay_from: str = ""
 
 
-def grade(run: runs.Run, run_dir: Path, model=None) -> Grade:
+def saved_verdict(run_dir: Path) -> tuple[dict, dict] | None:
+    """An investigation already on disk: (verdict, record). Free model tiers
+    allow a few dozen investigations a day, so grading reuses them rather
+    than asking again. One cut short by a rate limit doesn't count."""
+    p = run_dir / "investigation.json"
+    if not p.exists():
+        return None
+    rec = json.loads(p.read_text())
+    if "429" in (rec.get("error") or "") or "Rate limit" in (rec.get("error") or ""):
+        return None
+    return rec["verdict"], rec
+
+
+def grade(run: runs.Run, run_dir: Path, model=None, saved_only: bool = False) -> Grade:
     start = time.perf_counter()
     det, cands = rank.rank_run(run_dir, run.cloud)
     rank_ms = (time.perf_counter() - start) * 1000
@@ -74,7 +87,11 @@ def grade(run: runs.Run, run_dir: Path, model=None) -> Grade:
                    for name, ans in baselines.all_baselines(det, workloads, reps).items()}
     rp = replay.replay(run, run_dir)
     g.first_right_s, g.replay_from = rp.first_right, rp.reference
-    if model is not None:
+    saved = saved_verdict(run_dir) if (model is not None or saved_only) else None
+    if saved is not None:
+        v, rec = saved
+        g.agent_s, n_calls = rec.get("seconds"), len(rec.get("tool_calls") or [])
+    elif model is not None and not saved_only:
         from tracer.agent import investigator
         from tracer.agent.tools import Case
 
@@ -83,11 +100,15 @@ def grade(run: runs.Run, run_dir: Path, model=None) -> Grade:
         t = time.perf_counter()
         v = investigator.investigate(case, model, run_dir / "investigation.json")
         g.agent_s = round(time.perf_counter() - t, 1)
+        n_calls = len(case.calls)
+    else:
+        v = None
+    if v is not None:
         g.agent_answer = f"{v['cause']}/{v['kind']}"
         g.agent_ok = v["cause"] == run.truth["component"] and v["cloud"] == run.cloud
         g.agent_kind_ok = g.agent_ok and v["kind"] == run.truth["kind"]
         g.agent_fallback = bool(v.get("fallback"))
-        g.agent_tool_calls = len(case.calls)
+        g.agent_tool_calls = n_calls
     return g
 
 
@@ -140,7 +161,7 @@ def summarise(grades: list[Grade]) -> dict:
             out.update({"agent_runs": len(agent), "agent_top1": sum(bool(g.agent_ok) for g in agent),
                         "agent_kind": sum(bool(g.agent_kind_ok) for g in agent),
                         "agent_fallbacks": sum(bool(g.agent_fallback) for g in agent),
-                        "agent_median_s": statistics.median(g.agent_s for g in agent)})
+                        "agent_median_s": statistics.median(g.agent_s for g in agent if g.agent_s)})
         return out
 
     by = defaultdict(list)
