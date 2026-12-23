@@ -153,6 +153,48 @@ def show_investigation(a) -> int:
     return 0
 
 
+def run_eval(a) -> int:
+    import json as _json
+
+    from tracer import evaluate
+
+    if a.grade_only:
+        session = _json.loads(Path(a.grade_only).read_text())
+    else:
+        faults_ = a.faults or list(faults.CATALOG)
+        started = time.strftime("%Y%m%d-%H%M%S")
+        session = {"started": started, "repeat": a.repeat, "seed": a.seed, "faults": faults_,
+                   "runs": []}
+        path = RUNS / f"eval-{started}.json"
+
+        def inject_one(fault: str) -> str | None:
+            ns = argparse.Namespace(fault=fault, cloud="aws", hold=a.hold, warmup=a.warmup,
+                                    base=a.base, router_log=a.router_log, no_traffic=False,
+                                    no_collect=False, kubeconfig=a.kubeconfig)
+            before = {r.id for r in runs.load(RUNS / "runs.jsonl")}
+            inject(ns)
+            new = [r.id for r in runs.load(RUNS / "runs.jsonl") if r.id not in before]
+            if new:
+                session["runs"].append(new[0])
+                path.write_text(_json.dumps(session))  # after every run, so a crash loses nothing
+            return new[0] if new else None
+
+        evaluate.run_all(inject_one, faults_, a.repeat, a.seed)
+        print(f"session saved to {path}")
+    model = None
+    if a.agent:
+        from tracer.agent import models
+        model = models.default()
+    by_id = {r.id: r for r in runs.load(RUNS / "runs.jsonl")}
+    grades = [evaluate.grade(by_id[i], RUNS / i, model) for i in session["runs"]
+              if i in by_id and (RUNS / i / "signals.json").exists()]
+    summary = evaluate.summarise(grades)
+    out = evaluate.write(grades, summary, Path(a.out))
+    o = summary["overall"]
+    print(f"{o['runs']} runs: right first {o['top1']}, top 3 {o['top3']}, kind {o['kind']} -> {out}")
+    return 0
+
+
 def show_score(a) -> int:
     rows, seen = [], a.since is None
     for run in runs.load(RUNS / "runs.jsonl"):
@@ -204,6 +246,19 @@ def main(argv=None) -> int:
     sc = sub.add_parser("score", help="grade tracer's top answer against the truth of every run")
     sc.add_argument("--since", help="only runs after this one (a held out set)")
 
+    ev = sub.add_parser("eval", help="inject every fault several times and grade tracer on them")
+    ev.add_argument("--repeat", type=int, default=2)
+    ev.add_argument("--faults", nargs="*", default=None, help="default: all of them")
+    ev.add_argument("--seed", type=int, default=7)
+    ev.add_argument("--grade-only", help="grade the runs of an earlier eval (its session file)")
+    ev.add_argument("--agent", action="store_true", help="also grade the investigator")
+    ev.add_argument("--out", default="docs")
+    ev.add_argument("--warmup", type=float, default=90)
+    ev.add_argument("--hold", type=float, default=150)
+    ev.add_argument("--base", default="http://localhost:8081")
+    ev.add_argument("--router-log", default=os.environ.get("TRACER_ROUTER_LOG"))
+    ev.add_argument("--kubeconfig")
+
     inj = sub.add_parser("inject", help="break something on purpose, then put it back")
     inj.add_argument("fault", choices=sorted(faults.CATALOG))
     inj.add_argument("--cloud", default="aws", choices=["aws", "gcp"])
@@ -221,6 +276,8 @@ def main(argv=None) -> int:
         for name, make in faults.CATALOG.items():
             print(f"{name:18} {make().summary}")
         return 0
+    if a.cmd == "eval":
+        return run_eval(a)
     if a.cmd == "investigate":
         return show_investigation(a)
     if a.cmd == "rank":
