@@ -11,12 +11,14 @@ from collections.abc import Callable
 
 from tracer.faults.base import (
     Delete,
+    Exec,
     Fault,
     Freeze,
     Patch,
     PauseCloud,
     PauseSelfHeal,
     ScaleZero,
+    Stall,
     Throttle,
     Truth,
 )
@@ -156,10 +158,61 @@ def cloud_down() -> Fault:
     )
 
 
+# --- faults tracer was never built for ---
+# added after the ranker was finished, with no rules written for them, to
+# see how far its reasoning carries to failures it has never seen. graded on
+# the component; their kinds are ones tracer doesn't know
+
+
+def db_stalls() -> Fault:
+    # slow, not down. (packet loss was the first try: between pods on one
+    # machine linux recovers a lost packet in milliseconds, so nobody felt it)
+    return Fault(
+        name="db-stalls",
+        summary="conveyor's postgres stalls for 700ms of every second: slow, not down",
+        truth=Truth("conveyor", "postgres", "slow"),
+        steps=[Stall("data", "postgres-0", "postgres", frozen_ms=700, running_ms=300)],
+    )
+
+
+def conn_exhaustion() -> Fault:
+    # something opens connection after connection and never lets go, until
+    # the apps get "too many clients". one session holds them all through
+    # dblink, so ending that session closes every one as a normal disconnect
+    hog = ("create extension if not exists dblink; "
+           "select count(dblink_connect('tracer_hog_' || i, 'dbname=postgres user=postgres')) "
+           "from generate_series(1, (select setting::int from pg_settings where name = 'max_connections')"
+           " - (select count(*) from pg_stat_activity) - 6) i; "
+           "select pg_sleep(3600) /* tracer-hog */;")
+    return Fault(
+        name="conn-exhaustion",
+        summary="postgres runs out of connections; the apps can't get a new one",
+        truth=Truth("conveyor", "postgres", "connections_exhausted"),
+        steps=[Exec("data", "postgres-0", "postgres",
+                    f'setsid psql -U postgres -c "{hog}" >/dev/null 2>&1 & sleep 8',
+                    "psql -U postgres -Atc \"select pg_cancel_backend(pid) from pg_stat_activity "
+                    "where query like '%tracer-hog%' and pid <> pg_backend_pid()\" >/dev/null",
+                    "hold every spare postgres connection")],
+    )
+
+
+def dns_down() -> Fault:
+    # tracer doesn't watch kube-system at all: an honest test of a blind spot
+    return Fault(
+        name="dns-down",
+        summary="the cluster's dns (coredns) goes away; new connections can't resolve names",
+        truth=Truth("all", "coredns", "down"),
+        steps=[ScaleZero("kube-system", "deployment/coredns")],
+    )
+
+
+UNSEEN = ("db-stalls", "conn-exhaustion", "dns-down")
+
 CATALOG: dict[str, Callable[[], Fault]] = {
     f().name: f
     for f in (bad_release, bad_config, quorum_loss, oom, cpu_throttle,
-              db_freeze, network_cut, kafka_down, raft_node_freeze, cloud_down)
+              db_freeze, network_cut, kafka_down, raft_node_freeze, cloud_down,
+              db_stalls, conn_exhaustion, dns_down)
 }
 
 

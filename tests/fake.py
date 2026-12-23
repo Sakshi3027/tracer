@@ -28,6 +28,9 @@ class FakeKube:
         self._record(("node", cloud, script))
         return ""
 
+    def node_detached(self, cloud, script):
+        self._record(("node-detached", cloud, script))
+
     def docker(self, *args):
         self._record(("docker", *args))
         return ""

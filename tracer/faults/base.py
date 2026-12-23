@@ -246,6 +246,81 @@ class Throttle(Step):
         return f"throttle {self.namespace}/{self.container} to {self.millicores}m"
 
 
+def _pid_of(namespace: str, pod: str, container: str) -> str:
+    return (f"id=$(crictl ps -q --name '^{container}$' "
+            f"--label io.kubernetes.pod.namespace={namespace} "
+            f"--label io.kubernetes.pod.name={pod} | head -1); "
+            '[ -n "$id" ] || { echo "container not found" >&2; exit 1; }; '
+            "pid=$(crictl inspect -o go-template --template '{{.info.pid}}' $id); ")
+
+
+@dataclass
+class Stall(Step):
+    """Pause one container again and again: frozen for `frozen_ms`, running
+    for `running_ms`, over and over. It stays up and keeps answering, just
+    slowly, like a database on a sick disk or one stuck in long gc pauses.
+    A loop on the node does the toggling; undo stops it and thaws."""
+
+    namespace: str
+    pod: str
+    container: str
+    frozen_ms: int = 300
+    running_ms: int = 200
+
+    def _cg(self) -> str:
+        # the container's freezer, v1 or v2, as Freeze finds it
+        return (_pid_of(self.namespace, self.pod, self.container)
+                + "if [ -d /sys/fs/cgroup/freezer ]; then "
+                "f=/sys/fs/cgroup/freezer$(sed -n 's/^[0-9]*:freezer://p' /proc/$pid/cgroup "
+                "| sed 's|^/docker/[0-9a-f]*||')/freezer.state; on=FROZEN; off=THAWED; "
+                "else for c in $(find /sys/fs/cgroup -name cgroup.procs); do "
+                'if grep -qx "$pid" "$c"; then f=$(dirname "$c")/cgroup.freeze; break; fi; done; '
+                "on=1; off=0; fi; ")
+
+    @property
+    def _pidfile(self) -> str:
+        return f"/tmp/tracer-stall-{self.namespace}-{self.pod}"
+
+    def do(self, kube, cloud):
+        on, off = self.frozen_ms / 1000, self.running_ms / 1000
+        kube.node(cloud, "set -e; " + self._cg() + 'test -n "$f"')  # fail now, not silently later
+        kube.node_detached(cloud, self._cg() + (
+            f"echo $$ > {self._pidfile}; "
+            f"while true; do echo $on > $f; sleep {on}; echo $off > $f; sleep {off}; done"))
+        kube.node(cloud, f"for i in 1 2 3 4 5 6 7 8 9 10; do [ -s {self._pidfile} ] && exit 0; "
+                         "sleep 0.3; done; echo 'stall loop did not start' >&2; exit 1")
+
+    def undo(self, kube, cloud):
+        kube.node(cloud, f"kill $(cat {self._pidfile}) 2>/dev/null || true; rm -f {self._pidfile}; "
+                  + self._cg() + "echo $off > $f")
+
+    def describe(self):
+        return f"stall {self.namespace}/{self.pod} {self.frozen_ms}ms of every {self.frozen_ms + self.running_ms}ms"
+
+
+@dataclass
+class Exec(Step):
+    """Run a command inside a container, and another to undo it."""
+
+    namespace: str
+    pod: str
+    container: str
+    command: str
+    undo_command: str
+    label: str = ""
+
+    def do(self, kube, cloud):
+        kube.kubectl(cloud, "-n", self.namespace, "exec", self.pod, "-c", self.container,
+                     "--", "sh", "-c", self.command)
+
+    def undo(self, kube, cloud):
+        kube.kubectl(cloud, "-n", self.namespace, "exec", self.pod, "-c", self.container,
+                     "--", "sh", "-c", self.undo_command)
+
+    def describe(self):
+        return self.label or f"exec in {self.namespace}/{self.pod}"
+
+
 @dataclass
 class PauseCloud(Step):
     """The whole cloud stops answering, same as the orbitops failover tests."""

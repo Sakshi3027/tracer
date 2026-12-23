@@ -277,4 +277,5 @@ def build(kube, cloud: str) -> Topology:
 
 
 def save(topo: Topology, path) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(topo.to_dict()))

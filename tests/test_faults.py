@@ -7,8 +7,8 @@ from tracer import faults, runs
 from tracer.faults.base import restorable
 
 
-def test_catalog_has_ten_faults_with_truth():
-    assert len(faults.CATALOG) == 10
+def test_catalog_has_thirteen_faults_with_truth():
+    assert len(faults.CATALOG) == 13
     for name, make in faults.CATALOG.items():
         f = make()
         assert f.name == name
@@ -150,3 +150,14 @@ def test_run_timestamps(tmp_path):
     run = runs.execute(faults.get("network-cut"), FakeKube(), "aws", hold=180,
                        log=tmp_path / "r.jsonl", sleep=lambda s: None, clock=lambda: next(t))
     assert (run.injected_at, run.reverted_at) == (100.0, 280.0)
+
+
+def test_stall_starts_a_loop_and_undo_stops_it_and_thaws():
+    kube = FakeKube()
+    f = faults.get("db-stalls")
+    f.inject(kube, "aws")
+    f.revert(kube, "aws")
+    loop = next(c[2] for c in kube.calls if c[0] == "node-detached")
+    assert "while true" in loop and "sleep 0.7" in loop and "echo $$ > /tmp/tracer-stall-data-postgres-0" in loop
+    stop = kube.calls[-1][2]
+    assert stop.startswith("kill $(cat /tmp/tracer-stall-data-postgres-0)") and stop.endswith("echo $off > $f")

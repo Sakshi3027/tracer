@@ -33,6 +33,11 @@ class Kube:
         """Run a shell script on the cluster's node container (k3s in docker)."""
         return self._run(["docker", "exec", f"orbit-{cloud}", "sh", "-c", script], None)
 
+    def node_detached(self, cloud: str, script: str) -> None:
+        """Start a script on the node that keeps running after this returns.
+        A background job inside a plain exec dies with the exec's session."""
+        self._run(["docker", "exec", "-d", f"orbit-{cloud}", "sh", "-c", script], None)
+
     def docker(self, *args: str) -> str:
         return self._run(["docker", *args], None)
 
