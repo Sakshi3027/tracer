@@ -45,6 +45,9 @@ class Grade:
     agent_fallback: bool | None = None
     agent_s: float | None = None
     agent_tool_calls: int | None = None
+    baselines: dict | None = None  # strategy -> was its answer right
+    first_right_s: float | None = None  # replayed: when tracer's answer became right and stayed
+    replay_from: str = ""
 
 
 def grade(run: runs.Run, run_dir: Path, model=None) -> Grade:
@@ -60,6 +63,17 @@ def grade(run: runs.Run, run_dir: Path, model=None) -> Grade:
     g = Grade(run.id, run.fault, f"{run.truth['component']}/{run.truth['kind']}",
               det.onset is not None, f"{top.name}/{top.kind}" if top else "-", pos,
               bool(pos == 1 and top.kind == run.truth["kind"]), lead, round(rank_ms, 1))
+
+    from tracer import baselines, replay
+    from tracer.signals.collect import load
+
+    topos_b = {c: rank.load_topology(run_dir, c) for c in ("aws", "gcp")}
+    workloads = {n for t in topos_b.values() if t for n in t.nodes}
+    reps = rank.replicas_from(load(run_dir / "signals.json").series)
+    g.baselines = {name: bool(ans and ans[0] == run.truth["component"] and ans[1] == run.cloud)
+                   for name, ans in baselines.all_baselines(det, workloads, reps).items()}
+    rp = replay.replay(run, run_dir)
+    g.first_right_s, g.replay_from = rp.first_right, rp.reference
     if model is not None:
         from tracer.agent import investigator
         from tracer.agent.tools import Case
@@ -115,6 +129,12 @@ def summarise(grades: list[Grade]) -> dict:
                "kind": sum(g.kind_ok for g in gs),
                "median_lead_s": statistics.median(leads) if leads else None,
                "median_rank_ms": statistics.median(g.rank_ms for g in gs) if gs else None}
+        for b in ("earliest", "loudest", "last change"):
+            out[f"base_{b}"] = sum(bool(g.baselines and g.baselines.get(b)) for g in gs)
+        hurt = [g.first_right_s for g in gs if g.replay_from == "users noticing"
+                and g.first_right_s is not None]
+        out["median_first_right_s"] = statistics.median(hurt) if hurt else None
+        out["never_settled"] = sum(g.first_right_s is None for g in gs)
         agent = [g for g in gs if g.agent_answer is not None]
         if agent:
             out.update({"agent_runs": len(agent), "agent_top1": sum(bool(g.agent_ok) for g in agent),
@@ -163,7 +183,31 @@ def write(grades: list[Grade], summary: dict, out_dir: Path, note: str = "") -> 
               "first evidence on the real cause; negative means tracer had evidence before users "
               "felt anything. Faults users never feel have no value there.", "",
               f"Ranking one incident takes {o['median_rank_ms']:.0f} ms (median).", "",
-              "## What this doesn't show", "",
+              "## Against simple strategies", "",
+              "The same suspects, chosen the obvious ways: whatever went wrong first, "
+              "whatever has the most anomalies, or the most recent change before users noticed.",
+              "", "| Fault | tracer | Earliest | Loudest | Last change |", "|---|---|---|---|---|"]
+    for f, b in list(summary["faults"].items()) + [("**all**", o)]:
+        lines.append(f"| {f} | {b['top1']}/{b['runs']} | {b['base_earliest']}/{b['runs']} | "
+                     f"{b['base_loudest']}/{b['runs']} | {b['base_last change']}/{b['runs']} |")
+    lines += ["", "## How soon it knew", "",
+              "Each incident replayed as if tracer were watching live, seeing only what had "
+              "happened so far, ranking again every 15 seconds. The time is when its first "
+              "answer became the real cause and stayed that way, counted from when users "
+              "noticed (from the first anomaly for faults users never felt).", "",
+              "| Fault | Right and settled, per run |", "|---|---|"]
+    by_fault = defaultdict(list)
+    for g in grades:
+        by_fault[g.fault].append(g)
+    for f, gs in sorted(by_fault.items()):
+        cells = ", ".join("never" if g.first_right_s is None else f"{g.first_right_s:+.0f}s"
+                          for g in gs)
+        lines.append(f"| {f} | {cells} |")
+    if o.get("median_first_right_s") is not None:
+        lines += ["", f"Median, when users were hurt: {o['median_first_right_s']:+.0f}s after they "
+                      "noticed. Network faults look slow here: the blocked connection is only "
+                      "known at the end of the window when replaying, not live."]
+    lines += ["", "## What this doesn't show", "",
               "- These are ten kinds of fault in a lab tracer was built alongside. A fault it has "
               "no pattern for (a slow memory leak, a bad dependency upgrade, two faults at once) "
               "would test it in ways these runs don't.",

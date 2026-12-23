@@ -5,8 +5,13 @@
    "top1": 20,
    "top3": 20,
    "kind": 20,
-   "median_lead_s": 2.5,
-   "median_rank_ms": 39.45
+   "median_lead_s": -2.7,
+   "median_rank_ms": 38.0,
+   "base_earliest": 15,
+   "base_loudest": 16,
+   "base_last change": 17,
+   "median_first_right_s": 7.5,
+   "never_settled": 0
   },
   "faults": {
    "bad-config": {
@@ -15,7 +20,12 @@
     "top3": 2,
     "kind": 2,
     "median_lead_s": null,
-    "median_rank_ms": 40.75
+    "median_rank_ms": 36.9,
+    "base_earliest": 2,
+    "base_loudest": 2,
+    "base_last change": 2,
+    "median_first_right_s": null,
+    "never_settled": 0
    },
    "bad-release": {
     "runs": 2,
@@ -23,7 +33,12 @@
     "top3": 2,
     "kind": 2,
     "median_lead_s": -61.05,
-    "median_rank_ms": 46.05
+    "median_rank_ms": 40.05,
+    "base_earliest": 2,
+    "base_loudest": 2,
+    "base_last change": 2,
+    "median_first_right_s": -60.0,
+    "never_settled": 0
    },
    "cloud-down": {
     "runs": 2,
@@ -31,7 +46,12 @@
     "top3": 2,
     "kind": 2,
     "median_lead_s": 1.5,
-    "median_rank_ms": 19.5
+    "median_rank_ms": 18.9,
+    "base_earliest": 2,
+    "base_loudest": 2,
+    "base_last change": 2,
+    "median_first_right_s": 15.5,
+    "never_settled": 0
    },
    "cpu-throttle": {
     "runs": 2,
@@ -39,23 +59,38 @@
     "top3": 2,
     "kind": 2,
     "median_lead_s": 18.0,
-    "median_rank_ms": 43.35
+    "median_rank_ms": 43.55,
+    "base_earliest": 1,
+    "base_loudest": 2,
+    "base_last change": 1,
+    "median_first_right_s": 26.5,
+    "never_settled": 0
    },
    "db-freeze": {
     "runs": 2,
     "top1": 2,
     "top3": 2,
     "kind": 2,
-    "median_lead_s": 68.9,
-    "median_rank_ms": 31.450000000000003
+    "median_lead_s": 12.35,
+    "median_rank_ms": 40.45,
+    "base_earliest": 0,
+    "base_loudest": 0,
+    "base_last change": 0,
+    "median_first_right_s": 26.0,
+    "never_settled": 0
    },
    "kafka-down": {
     "runs": 2,
     "top1": 2,
     "top3": 2,
     "kind": 2,
-    "median_lead_s": -4.700000000000003,
-    "median_rank_ms": 42.95
+    "median_lead_s": -49.7,
+    "median_rank_ms": 38.099999999999994,
+    "base_earliest": 1,
+    "base_loudest": 0,
+    "base_last change": 2,
+    "median_first_right_s": -22.5,
+    "never_settled": 0
    },
    "network-cut": {
     "runs": 2,
@@ -63,15 +98,25 @@
     "top3": 2,
     "kind": 2,
     "median_lead_s": null,
-    "median_rank_ms": 44.35
+    "median_rank_ms": 39.85,
+    "base_earliest": 1,
+    "base_loudest": 2,
+    "base_last change": 2,
+    "median_first_right_s": null,
+    "never_settled": 0
    },
    "oom": {
     "runs": 2,
     "top1": 2,
     "top3": 2,
     "kind": 2,
-    "median_lead_s": 35.2,
-    "median_rank_ms": 35.900000000000006
+    "median_lead_s": 1.5,
+    "median_rank_ms": 40.45,
+    "base_earliest": 2,
+    "base_loudest": 2,
+    "base_last change": 2,
+    "median_first_right_s": 4.5,
+    "never_settled": 0
    },
    "quorum-loss": {
     "runs": 2,
@@ -79,7 +124,12 @@
     "top3": 2,
     "kind": 2,
     "median_lead_s": -1.15,
-    "median_rank_ms": 52.8
+    "median_rank_ms": 38.9,
+    "base_earliest": 2,
+    "base_loudest": 2,
+    "base_last change": 2,
+    "median_first_right_s": -2.5,
+    "never_settled": 0
    },
    "raft-node-freeze": {
     "runs": 2,
@@ -87,7 +137,12 @@
     "top3": 2,
     "kind": 2,
     "median_lead_s": null,
-    "median_rank_ms": 36.95
+    "median_rank_ms": 43.25,
+    "base_earliest": 2,
+    "base_loudest": 2,
+    "base_last change": 2,
+    "median_first_right_s": null,
+    "never_settled": 0
    }
   }
  },
@@ -100,14 +155,21 @@
    "answer": "kafka/down",
    "rank": 1,
    "kind_ok": true,
-   "lead_s": 75.0,
-   "rank_ms": 47.6,
+   "lead_s": -15.0,
+   "rank_ms": 45.8,
    "agent_answer": null,
    "agent_ok": null,
    "agent_kind_ok": null,
    "agent_fallback": null,
    "agent_s": null,
-   "agent_tool_calls": null
+   "agent_tool_calls": null,
+   "baselines": {
+    "earliest": false,
+    "loudest": false,
+    "last change": true
+   },
+   "first_right_s": 15,
+   "replay_from": "users noticing"
   },
   {
    "run_id": "fd5e59c8d400",
@@ -117,14 +179,21 @@
    "answer": "postgres/frozen",
    "rank": 1,
    "kind_ok": true,
-   "lead_s": 58.7,
-   "rank_ms": 31.3,
+   "lead_s": 28.7,
+   "rank_ms": 39.6,
    "agent_answer": null,
    "agent_ok": null,
    "agent_kind_ok": null,
    "agent_fallback": null,
    "agent_s": null,
-   "agent_tool_calls": null
+   "agent_tool_calls": null,
+   "baselines": {
+    "earliest": false,
+    "loudest": false,
+    "last change": false
+   },
+   "first_right_s": 45,
+   "replay_from": "users noticing"
   },
   {
    "run_id": "2082873ca3e8",
@@ -135,13 +204,20 @@
    "rank": 1,
    "kind_ok": true,
    "lead_s": null,
-   "rank_ms": 39.2,
+   "rank_ms": 35.8,
    "agent_answer": null,
    "agent_ok": null,
    "agent_kind_ok": null,
    "agent_fallback": null,
    "agent_s": null,
-   "agent_tool_calls": null
+   "agent_tool_calls": null,
+   "baselines": {
+    "earliest": true,
+    "loudest": true,
+    "last change": true
+   },
+   "first_right_s": 5,
+   "replay_from": "the first anomaly"
   },
   {
    "run_id": "4029fd97d371",
@@ -152,13 +228,20 @@
    "rank": 1,
    "kind_ok": true,
    "lead_s": null,
-   "rank_ms": 32.3,
+   "rank_ms": 26.5,
    "agent_answer": null,
    "agent_ok": null,
    "agent_kind_ok": null,
    "agent_fallback": null,
    "agent_s": null,
-   "agent_tool_calls": null
+   "agent_tool_calls": null,
+   "baselines": {
+    "earliest": true,
+    "loudest": true,
+    "last change": true
+   },
+   "first_right_s": 4,
+   "replay_from": "the first anomaly"
   },
   {
    "run_id": "14cd51f39da2",
@@ -169,13 +252,20 @@
    "rank": 1,
    "kind_ok": true,
    "lead_s": -84.4,
-   "rank_ms": 38.3,
+   "rank_ms": 30.4,
    "agent_answer": null,
    "agent_ok": null,
    "agent_kind_ok": null,
    "agent_fallback": null,
    "agent_s": null,
-   "agent_tool_calls": null
+   "agent_tool_calls": null,
+   "baselines": {
+    "earliest": true,
+    "loudest": false,
+    "last change": true
+   },
+   "first_right_s": -60,
+   "replay_from": "users noticing"
   },
   {
    "run_id": "c0667f66fd2f",
@@ -186,13 +276,20 @@
    "rank": 1,
    "kind_ok": true,
    "lead_s": null,
-   "rank_ms": 40.7,
+   "rank_ms": 41.7,
    "agent_answer": null,
    "agent_ok": null,
    "agent_kind_ok": null,
    "agent_fallback": null,
    "agent_s": null,
-   "agent_tool_calls": null
+   "agent_tool_calls": null,
+   "baselines": {
+    "earliest": true,
+    "loudest": true,
+    "last change": true
+   },
+   "first_right_s": 0,
+   "replay_from": "the first anomaly"
   },
   {
    "run_id": "57c1a8dd241e",
@@ -203,13 +300,20 @@
    "rank": 1,
    "kind_ok": true,
    "lead_s": -3.0,
-   "rank_ms": 18.3,
+   "rank_ms": 19.5,
    "agent_answer": null,
    "agent_ok": null,
    "agent_kind_ok": null,
    "agent_fallback": null,
    "agent_s": null,
-   "agent_tool_calls": null
+   "agent_tool_calls": null,
+   "baselines": {
+    "earliest": true,
+    "loudest": true,
+    "last change": true
+   },
+   "first_right_s": 12,
+   "replay_from": "users noticing"
   },
   {
    "run_id": "7af62551ba26",
@@ -219,14 +323,21 @@
    "answer": "ledger-activity/oom",
    "rank": 1,
    "kind_ok": true,
-   "lead_s": 70.4,
-   "rank_ms": 39.7,
+   "lead_s": 3.0,
+   "rank_ms": 43.8,
    "agent_answer": null,
    "agent_ok": null,
    "agent_kind_ok": null,
    "agent_fallback": null,
    "agent_s": null,
-   "agent_tool_calls": null
+   "agent_tool_calls": null,
+   "baselines": {
+    "earliest": true,
+    "loudest": true,
+    "last change": true
+   },
+   "first_right_s": 8,
+   "replay_from": "users noticing"
   },
   {
    "run_id": "d7b0453eb27a",
@@ -237,13 +348,20 @@
    "rank": 1,
    "kind_ok": true,
    "lead_s": 38.4,
-   "rank_ms": 35.6,
+   "rank_ms": 30.7,
    "agent_answer": null,
    "agent_ok": null,
    "agent_kind_ok": null,
    "agent_fallback": null,
    "agent_s": null,
-   "agent_tool_calls": null
+   "agent_tool_calls": null,
+   "baselines": {
+    "earliest": false,
+    "loudest": true,
+    "last change": false
+   },
+   "first_right_s": 8,
+   "replay_from": "users noticing"
   },
   {
    "run_id": "d0956358f76a",
@@ -254,13 +372,20 @@
    "rank": 1,
    "kind_ok": true,
    "lead_s": -62.0,
-   "rank_ms": 44.6,
+   "rank_ms": 37.9,
    "agent_answer": null,
    "agent_ok": null,
    "agent_kind_ok": null,
    "agent_fallback": null,
    "agent_s": null,
-   "agent_tool_calls": null
+   "agent_tool_calls": null,
+   "baselines": {
+    "earliest": true,
+    "loudest": true,
+    "last change": true
+   },
+   "first_right_s": -60,
+   "replay_from": "users noticing"
   },
   {
    "run_id": "45872b90c499",
@@ -271,13 +396,20 @@
    "rank": 1,
    "kind_ok": true,
    "lead_s": 6.0,
-   "rank_ms": 20.7,
+   "rank_ms": 18.3,
    "agent_answer": null,
    "agent_ok": null,
    "agent_kind_ok": null,
    "agent_fallback": null,
    "agent_s": null,
-   "agent_tool_calls": null
+   "agent_tool_calls": null,
+   "baselines": {
+    "earliest": true,
+    "loudest": true,
+    "last change": true
+   },
+   "first_right_s": 19,
+   "replay_from": "users noticing"
   },
   {
    "run_id": "c398d4d0a556",
@@ -287,14 +419,21 @@
    "answer": "postgres/frozen",
    "rank": 1,
    "kind_ok": true,
-   "lead_s": 79.1,
-   "rank_ms": 31.6,
+   "lead_s": -4.0,
+   "rank_ms": 41.3,
    "agent_answer": null,
    "agent_ok": null,
    "agent_kind_ok": null,
    "agent_fallback": null,
    "agent_s": null,
-   "agent_tool_calls": null
+   "agent_tool_calls": null,
+   "baselines": {
+    "earliest": false,
+    "loudest": false,
+    "last change": false
+   },
+   "first_right_s": 7,
+   "replay_from": "users noticing"
   },
   {
    "run_id": "d2e43fd57ad0",
@@ -305,13 +444,20 @@
    "rank": 1,
    "kind_ok": true,
    "lead_s": null,
-   "rank_ms": 48.0,
+   "rank_ms": 38.0,
    "agent_answer": null,
    "agent_ok": null,
    "agent_kind_ok": null,
    "agent_fallback": null,
    "agent_s": null,
-   "agent_tool_calls": null
+   "agent_tool_calls": null,
+   "baselines": {
+    "earliest": false,
+    "loudest": true,
+    "last change": true
+   },
+   "first_right_s": 153,
+   "replay_from": "the first anomaly"
   },
   {
    "run_id": "91325e56df93",
@@ -322,13 +468,20 @@
    "rank": 1,
    "kind_ok": true,
    "lead_s": null,
-   "rank_ms": 41.6,
+   "rank_ms": 60.0,
    "agent_answer": null,
    "agent_ok": null,
    "agent_kind_ok": null,
    "agent_fallback": null,
    "agent_s": null,
-   "agent_tool_calls": null
+   "agent_tool_calls": null,
+   "baselines": {
+    "earliest": true,
+    "loudest": true,
+    "last change": true
+   },
+   "first_right_s": -10,
+   "replay_from": "the first anomaly"
   },
   {
    "run_id": "182700bfc66a",
@@ -339,13 +492,20 @@
    "rank": 1,
    "kind_ok": true,
    "lead_s": 0.0,
-   "rank_ms": 32.1,
+   "rank_ms": 37.1,
    "agent_answer": null,
    "agent_ok": null,
    "agent_kind_ok": null,
    "agent_fallback": null,
    "agent_s": null,
-   "agent_tool_calls": null
+   "agent_tool_calls": null,
+   "baselines": {
+    "earliest": true,
+    "loudest": true,
+    "last change": true
+   },
+   "first_right_s": 1,
+   "replay_from": "users noticing"
   },
   {
    "run_id": "36de63e4cd40",
@@ -356,13 +516,20 @@
    "rank": 1,
    "kind_ok": true,
    "lead_s": -7.3,
-   "rank_ms": 34.8,
+   "rank_ms": 36.4,
    "agent_answer": null,
    "agent_ok": null,
    "agent_kind_ok": null,
    "agent_fallback": null,
    "agent_s": null,
-   "agent_tool_calls": null
+   "agent_tool_calls": null,
+   "baselines": {
+    "earliest": true,
+    "loudest": true,
+    "last change": true
+   },
+   "first_right_s": -7,
+   "replay_from": "users noticing"
   },
   {
    "run_id": "201c18715159",
@@ -373,13 +540,20 @@
    "rank": 1,
    "kind_ok": true,
    "lead_s": null,
-   "rank_ms": 42.3,
+   "rank_ms": 38.0,
    "agent_answer": null,
    "agent_ok": null,
    "agent_kind_ok": null,
    "agent_fallback": null,
    "agent_s": null,
-   "agent_tool_calls": null
+   "agent_tool_calls": null,
+   "baselines": {
+    "earliest": true,
+    "loudest": true,
+    "last change": true
+   },
+   "first_right_s": 2,
+   "replay_from": "the first anomaly"
   },
   {
    "run_id": "8851aa2283f0",
@@ -390,13 +564,20 @@
    "rank": 1,
    "kind_ok": true,
    "lead_s": 5.0,
-   "rank_ms": 70.8,
+   "rank_ms": 41.4,
    "agent_answer": null,
    "agent_ok": null,
    "agent_kind_ok": null,
    "agent_fallback": null,
    "agent_s": null,
-   "agent_tool_calls": null
+   "agent_tool_calls": null,
+   "baselines": {
+    "earliest": true,
+    "loudest": true,
+    "last change": true
+   },
+   "first_right_s": 2,
+   "replay_from": "users noticing"
   },
   {
    "run_id": "48a1734815e3",
@@ -407,13 +588,20 @@
    "rank": 1,
    "kind_ok": true,
    "lead_s": -2.4,
-   "rank_ms": 51.1,
+   "rank_ms": 56.4,
    "agent_answer": null,
    "agent_ok": null,
    "agent_kind_ok": null,
    "agent_fallback": null,
    "agent_s": null,
-   "agent_tool_calls": null
+   "agent_tool_calls": null,
+   "baselines": {
+    "earliest": true,
+    "loudest": true,
+    "last change": true
+   },
+   "first_right_s": 45,
+   "replay_from": "users noticing"
   },
   {
    "run_id": "b03bd2eced0e",
@@ -424,13 +612,20 @@
    "rank": 1,
    "kind_ok": true,
    "lead_s": -60.1,
-   "rank_ms": 47.5,
+   "rank_ms": 42.2,
    "agent_answer": null,
    "agent_ok": null,
    "agent_kind_ok": null,
    "agent_fallback": null,
    "agent_s": null,
-   "agent_tool_calls": null
+   "agent_tool_calls": null,
+   "baselines": {
+    "earliest": true,
+    "loudest": true,
+    "last change": true
+   },
+   "first_right_s": -60,
+   "replay_from": "users noticing"
   }
  ]
 }

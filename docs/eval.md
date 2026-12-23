@@ -8,17 +8,54 @@
 | bad-release | 2 | 2/2 | 2/2 | 2/2 | -61s |
 | cloud-down | 2 | 2/2 | 2/2 | 2/2 | +2s |
 | cpu-throttle | 2 | 2/2 | 2/2 | 2/2 | +18s |
-| db-freeze | 2 | 2/2 | 2/2 | 2/2 | +69s |
-| kafka-down | 2 | 2/2 | 2/2 | 2/2 | -5s |
+| db-freeze | 2 | 2/2 | 2/2 | 2/2 | +12s |
+| kafka-down | 2 | 2/2 | 2/2 | 2/2 | -50s |
 | network-cut | 2 | 2/2 | 2/2 | 2/2 | - |
-| oom | 2 | 2/2 | 2/2 | 2/2 | +35s |
+| oom | 2 | 2/2 | 2/2 | 2/2 | +2s |
 | quorum-loss | 2 | 2/2 | 2/2 | 2/2 | -1s |
 | raft-node-freeze | 2 | 2/2 | 2/2 | 2/2 | - |
-| **all** | 20 | 20/20 | 20/20 | 20/20 | +2s |
+| **all** | 20 | 20/20 | 20/20 | 20/20 | -3s |
 
 "Cause seen vs users" is the median time between users first noticing and the first evidence on the real cause; negative means tracer had evidence before users felt anything. Faults users never feel have no value there.
 
-Ranking one incident takes 39 ms (median).
+Ranking one incident takes 38 ms (median).
+
+## Against simple strategies
+
+The same suspects, chosen the obvious ways: whatever went wrong first, whatever has the most anomalies, or the most recent change before users noticed.
+
+| Fault | tracer | Earliest | Loudest | Last change |
+|---|---|---|---|---|
+| bad-config | 2/2 | 2/2 | 2/2 | 2/2 |
+| bad-release | 2/2 | 2/2 | 2/2 | 2/2 |
+| cloud-down | 2/2 | 2/2 | 2/2 | 2/2 |
+| cpu-throttle | 2/2 | 1/2 | 2/2 | 1/2 |
+| db-freeze | 2/2 | 0/2 | 0/2 | 0/2 |
+| kafka-down | 2/2 | 1/2 | 0/2 | 2/2 |
+| network-cut | 2/2 | 1/2 | 2/2 | 2/2 |
+| oom | 2/2 | 2/2 | 2/2 | 2/2 |
+| quorum-loss | 2/2 | 2/2 | 2/2 | 2/2 |
+| raft-node-freeze | 2/2 | 2/2 | 2/2 | 2/2 |
+| **all** | 20/20 | 15/20 | 16/20 | 17/20 |
+
+## How soon it knew
+
+Each incident replayed as if tracer were watching live, seeing only what had happened so far, ranking again every 15 seconds. The time is when its first answer became the real cause and stayed that way, counted from when users noticed (from the first anomaly for faults users never felt).
+
+| Fault | Right and settled, per run |
+|---|---|
+| bad-config | +5s, +2s |
+| bad-release | -60s, -60s |
+| cloud-down | +12s, +19s |
+| cpu-throttle | +8s, +45s |
+| db-freeze | +45s, +7s |
+| kafka-down | +15s, -60s |
+| network-cut | +0s, +153s |
+| oom | +8s, +1s |
+| quorum-loss | -7s, +2s |
+| raft-node-freeze | +4s, -10s |
+
+Median, when users were hurt: +8s after they noticed. Network faults look slow here: the blocked connection is only known at the end of the window when replaying, not live.
 
 ## What this doesn't show
 

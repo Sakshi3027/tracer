@@ -51,3 +51,13 @@ def test_ledger_status_parsing(monkeypatch):
            "gcp: standby, replayed to 0/2A0001C0, last transaction -1s ago")
     monkeypatch.setattr(lab, "_sh", lambda cmd, timeout=900: (0, out))
     assert lab.ledger_state() == {"aws": "primary", "gcp": "standby"}
+
+
+def test_replay_truncates_what_tracer_could_have_seen():
+    from tracer import replay
+    from tracer.signals.model import Event, Series, Signals
+    sig = Signals("r", 0, 300, [Event(50, "aws", "k8s", "x", "x", "A"), Event(250, "aws", "k8s", "x", "x", "B")],
+                  [Series("error_ratio", "aws", "x", "x", [(0, 0.0), (100, 0.1), (200, 0.9)])])
+    cut = replay.truncate(sig, 150)
+    assert [e.kind for e in cut.events] == ["A"] and cut.series[0].points == [(0, 0.0), (100, 0.1)]
+    assert cut.end == 150 and len(sig.events) == 2  # the original is untouched
