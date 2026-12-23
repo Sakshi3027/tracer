@@ -267,6 +267,10 @@ def main(argv=None) -> int:
     ev.add_argument("--router-log", default=os.environ.get("TRACER_ROUTER_LOG"))
     ev.add_argument("--kubeconfig")
 
+    ex = sub.add_parser("export", help="write the runs as json for the web ui")
+    ex.add_argument("--out", default="ui/public/data")
+    ex.add_argument("--session", help="only the runs of this eval session file")
+
     inj = sub.add_parser("inject", help="break something on purpose, then put it back")
     inj.add_argument("fault", choices=sorted(faults.CATALOG))
     inj.add_argument("--cloud", default="aws", choices=["aws", "gcp"])
@@ -283,6 +287,15 @@ def main(argv=None) -> int:
     if a.cmd == "faults":
         for name, make in faults.CATALOG.items():
             print(f"{name:18} {make().summary}")
+        return 0
+    if a.cmd == "export":
+        from tracer import export
+        only = None
+        if a.session:
+            import json as _json
+            only = set(_json.loads(Path(a.session).read_text())["runs"])
+        n = export.export(RUNS, Path(a.out), Path("docs/eval.json"), only)
+        print(f"exported {n} runs to {a.out}")
         return 0
     if a.cmd == "eval":
         return run_eval(a)
