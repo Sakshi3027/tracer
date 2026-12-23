@@ -43,3 +43,11 @@ def test_shuffled_order_is_repeatable():
     finally:
         lab.ready, lab.repair_ledger = ready, repair
     assert seen == evaluate_order and sorted(ids) == ["a", "a", "b", "b", "c", "c"]
+
+
+def test_ledger_status_parsing(monkeypatch):
+    import tracer.lab as lab
+    out = ("aws: primary at 0/2A0001C0, standby 0 bytes behind\n"
+           "gcp: standby, replayed to 0/2A0001C0, last transaction -1s ago")
+    monkeypatch.setattr(lab, "_sh", lambda cmd, timeout=900: (0, out))
+    assert lab.ledger_state() == {"aws": "primary", "gcp": "standby"}

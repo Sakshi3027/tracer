@@ -41,7 +41,8 @@ def ledger_state() -> dict[str, str]:
     for line in out.splitlines():
         cloud, _, rest = line.partition(":")
         if cloud in ("aws", "gcp"):
-            state[cloud] = rest.split()[0] if rest.split() else "?"
+            words = rest.replace(",", " ").split()
+            state[cloud] = words[0] if words else "?"
     return state
 
 
