@@ -24,6 +24,10 @@ jobs:
       KUBECONFIG: ${{ github.workspace }}/orbitops/kubeconfig
       TRACER_ROUTER_LOG: ${{ github.workspace }}/orbitops/.cache/orbit-router.log
       GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+      # groq's free tier allows 100 requests a day per model, shared across the
+      # account. a nightly run of every fault needs about 90, so it gets its own
+      # model and doesn't eat the budget of the larger one
+      TRACER_MODEL: openai/gpt-oss-20b
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
