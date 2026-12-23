@@ -72,7 +72,7 @@ The gap is the victims. On a frozen database all three simple strategies blamed 
 |---|---|
 | The ranker on a held out set, before any fixes | 9 of 10 right first. The miss was a real bug (metrics and the map named entry points differently), fixed and then re-tested on new runs |
 | The first nightly run in CI, on a different machine | 9 of 10. A frozen raft leader made the other two nodes hold an election, and tracer read their reaction as damage. Fixed: a node counts as broken only when its own health says so |
-| The investigator | Built and tested with a scripted model; scored against a real model once a free Groq key is configured |
+| The investigator (gpt-oss-120b on Groq's free tier) | On the first 14 runs its daily quota allowed: every verdict it gave named the right cause, with the right kind in all but one, in under a minute and a half. Four times the model fumbled its output and tracer fell back to the ranker, as designed; those failure modes are now handled. The rest is being scored as the free quota allows |
 | Faults reverted cleanly | Every run puts back exactly what it changed, verified live for all ten, including when interrupted |
 
 ## How it works
@@ -157,7 +157,7 @@ CI runs them on every push. The nightly `eval` workflow builds the whole orbitop
 - **Faults it wasn't built for.** Half right on the first try. A dependency that is only slow, and anything in kube-system, are blind spots today.
 - **One fault at a time.** Two at once would test it in ways these runs don't.
 - **A quiet lab.** Steady synthetic traffic on a platform with little else going on. Real incidents sit on top of much more noise.
-- **The investigator isn't scored yet.** It needs a model; with a free Groq key the nightly run scores it next to the ranker.
+- **The investigator is partly scored.** The free tier allows about a dozen investigations a day, so its score fills in over a few days. So far it has agreed with the ranker every time; it hasn't yet had to overrule it.
 - **Local clusters.** Everything runs on two k3s clusters on one machine, standing in for EKS and GKE.
 
 ## License

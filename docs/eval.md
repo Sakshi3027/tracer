@@ -2,23 +2,23 @@
 
 20 fresh runs, every fault injected on a healthy lab, graded against what was actually broken. None of these runs were used to build or tune tracer.
 
-| Fault | Runs | Right first | In top 3 | Kind right | Cause seen vs users |
-|---|---|---|---|---|---|
-| bad-config | 2 | 2/2 | 2/2 | 2/2 | - |
-| bad-release | 2 | 2/2 | 2/2 | 2/2 | -61s |
-| cloud-down | 2 | 2/2 | 2/2 | 2/2 | +2s |
-| cpu-throttle | 2 | 2/2 | 2/2 | 2/2 | +18s |
-| db-freeze | 2 | 2/2 | 2/2 | 2/2 | +12s |
-| kafka-down | 2 | 2/2 | 2/2 | 2/2 | -50s |
-| network-cut | 2 | 2/2 | 2/2 | 2/2 | - |
-| oom | 2 | 2/2 | 2/2 | 2/2 | +2s |
-| quorum-loss | 2 | 2/2 | 2/2 | 2/2 | -1s |
-| raft-node-freeze | 2 | 2/2 | 2/2 | 2/2 | - |
-| **all** | 20 | 20/20 | 20/20 | 20/20 | -3s |
+| Fault | Runs | Right first | In top 3 | Kind right | Cause seen vs users | Investigator right | Investigator time |
+|---|---|---|---|---|---|---|---|
+| bad-config | 2 | 2/2 | 2/2 | 2/2 | - | 1/1 | 18s |
+| bad-release | 2 | 2/2 | 2/2 | 2/2 | -61s | 1/1 | 72s |
+| cloud-down | 2 | 2/2 | 2/2 | 2/2 | +2s | 2/2 | 51s |
+| cpu-throttle | 2 | 2/2 | 2/2 | 2/2 | +18s | 1/1 | 40s |
+| db-freeze | 2 | 2/2 | 2/2 | 2/2 | +12s | 2/2 | 63s |
+| kafka-down | 2 | 2/2 | 2/2 | 2/2 | -50s | 2/2 | 41s |
+| network-cut | 2 | 2/2 | 2/2 | 2/2 | - | 2/2 | 43s |
+| oom | 2 | 2/2 | 2/2 | 2/2 | +2s | 1/1 | 87s |
+| quorum-loss | 2 | 2/2 | 2/2 | 2/2 | -1s | 0/0 | 0s |
+| raft-node-freeze | 2 | 2/2 | 2/2 | 2/2 | - | 2/2 | 49s |
+| **all** | 20 | 20/20 | 20/20 | 20/20 | -3s | 14/14 | 45s |
 
 "Cause seen vs users" is the median time between users first noticing and the first evidence on the real cause; negative means tracer had evidence before users felt anything. Faults users never feel have no value there.
 
-Ranking one incident takes 38 ms (median).
+Ranking one incident takes 47 ms (median).
 
 ## Against simple strategies
 
@@ -65,25 +65,25 @@ Median, when users were hurt: +8s after they noticed. Network faults look slow h
 
 ## Every run
 
-| Run | Fault | Truth | tracer's answer | Rank |
-|---|---|---|---|---|
-| b3b12c1170c1 | kafka-down | kafka/down | kafka/down | 1 |
-| fd5e59c8d400 | db-freeze | postgres/frozen | postgres/frozen | 1 |
-| 2082873ca3e8 | bad-config | ledger/bad_config | ledger/bad_config | 1 |
-| 4029fd97d371 | raft-node-freeze | raft-kv-0/frozen | raft-kv-0/frozen | 1 |
-| 14cd51f39da2 | kafka-down | kafka/down | kafka/down | 1 |
-| c0667f66fd2f | network-cut | netpol/conveyor/network_cut | netpol/conveyor/network_cut | 1 |
-| 57c1a8dd241e | cloud-down | cloud/down | cloud/down | 1 |
-| 7af62551ba26 | oom | ledger-activity/oom | ledger-activity/oom | 1 |
-| d7b0453eb27a | cpu-throttle | ledger/cpu_throttle | ledger/cpu_throttle | 1 |
-| d0956358f76a | bad-release | conveyor-api/bad_release | conveyor-api/bad_release | 1 |
-| 45872b90c499 | cloud-down | cloud/down | cloud/down | 1 |
-| c398d4d0a556 | db-freeze | postgres/frozen | postgres/frozen | 1 |
-| d2e43fd57ad0 | network-cut | netpol/conveyor/network_cut | netpol/conveyor/network_cut | 1 |
-| 91325e56df93 | raft-node-freeze | raft-kv-0/frozen | raft-kv-0/frozen | 1 |
-| 182700bfc66a | oom | ledger-activity/oom | ledger-activity/oom | 1 |
-| 36de63e4cd40 | quorum-loss | raft-kv/quorum_loss | raft-kv/quorum_loss | 1 |
-| 201c18715159 | bad-config | ledger/bad_config | ledger/bad_config | 1 |
-| 8851aa2283f0 | quorum-loss | raft-kv/quorum_loss | raft-kv/quorum_loss | 1 |
-| 48a1734815e3 | cpu-throttle | ledger/cpu_throttle | ledger/cpu_throttle | 1 |
-| b03bd2eced0e | bad-release | conveyor-api/bad_release | conveyor-api/bad_release | 1 |
+| Run | Fault | Truth | tracer's answer | Rank | Investigator |
+|---|---|---|---|---|---|
+| b3b12c1170c1 | kafka-down | kafka/down | kafka/down | 1 | kafka/bad_config |
+| fd5e59c8d400 | db-freeze | postgres/frozen | postgres/frozen | 1 | postgres/frozen |
+| 2082873ca3e8 | bad-config | ledger/bad_config | ledger/bad_config | 1 | ledger/bad_config |
+| 4029fd97d371 | raft-node-freeze | raft-kv-0/frozen | raft-kv-0/frozen | 1 | raft-kv-0/frozen |
+| 14cd51f39da2 | kafka-down | kafka/down | kafka/down | 1 | kafka/down (fallback) |
+| c0667f66fd2f | network-cut | netpol/conveyor/network_cut | netpol/conveyor/network_cut | 1 | netpol/conveyor/network_cut |
+| 57c1a8dd241e | cloud-down | cloud/down | cloud/down | 1 | cloud/down (fallback) |
+| 7af62551ba26 | oom | ledger-activity/oom | ledger-activity/oom | 1 | ledger-activity/oom |
+| d7b0453eb27a | cpu-throttle | ledger/cpu_throttle | ledger/cpu_throttle | 1 | ledger/cpu_throttle |
+| d0956358f76a | bad-release | conveyor-api/bad_release | conveyor-api/bad_release | 1 | conveyor-api/bad_release |
+| 45872b90c499 | cloud-down | cloud/down | cloud/down | 1 | cloud/down |
+| c398d4d0a556 | db-freeze | postgres/frozen | postgres/frozen | 1 | postgres/frozen (fallback) |
+| d2e43fd57ad0 | network-cut | netpol/conveyor/network_cut | netpol/conveyor/network_cut | 1 | netpol/conveyor/network_cut (fallback) |
+| 91325e56df93 | raft-node-freeze | raft-kv-0/frozen | raft-kv-0/frozen | 1 | raft-kv-0/frozen |
+| 182700bfc66a | oom | ledger-activity/oom | ledger-activity/oom | 1 | None |
+| 36de63e4cd40 | quorum-loss | raft-kv/quorum_loss | raft-kv/quorum_loss | 1 | None |
+| 201c18715159 | bad-config | ledger/bad_config | ledger/bad_config | 1 | None |
+| 8851aa2283f0 | quorum-loss | raft-kv/quorum_loss | raft-kv/quorum_loss | 1 | None |
+| 48a1734815e3 | cpu-throttle | ledger/cpu_throttle | ledger/cpu_throttle | 1 | None |
+| b03bd2eced0e | bad-release | conveyor-api/bad_release | conveyor-api/bad_release | 1 | None |
