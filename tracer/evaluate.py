@@ -163,6 +163,15 @@ def write(grades: list[Grade], summary: dict, out_dir: Path, note: str = "") -> 
               "first evidence on the real cause; negative means tracer had evidence before users "
               "felt anything. Faults users never feel have no value there.", "",
               f"Ranking one incident takes {o['median_rank_ms']:.0f} ms (median).", "",
+              "## What this doesn't show", "",
+              "- These are ten kinds of fault in a lab tracer was built alongside. A fault it has "
+              "no pattern for (a slow memory leak, a bad dependency upgrade, two faults at once) "
+              "would test it in ways these runs don't.",
+              "- One fault at a time, on a quiet platform with steady synthetic traffic. Real "
+              "incidents arrive on top of noise; the only noise here is what the platform makes "
+              "by itself (like the gcp ledger's standby errors, which tracer has to ignore).",
+              "- A small sample per fault. A miss rate of one in twenty would not show up reliably.",
+              "",
               "## Every run", "",
               "| Run | Fault | Truth | tracer's answer | Rank |" + (" Investigator |" if agent else ""),
               "|---|---|---|---|---|" + ("---|" if agent else "")]
