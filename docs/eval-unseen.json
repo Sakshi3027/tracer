@@ -1,0 +1,204 @@
+{
+ "summary": {
+  "overall": {
+   "runs": 6,
+   "top1": 3,
+   "top3": 3,
+   "kind": 0,
+   "median_lead_s": -46.5,
+   "median_rank_ms": 43.349999999999994,
+   "base_earliest": 2,
+   "base_loudest": 2,
+   "base_last change": 2,
+   "median_first_right_s": -30,
+   "never_settled": 3
+  },
+  "faults": {
+   "conn-exhaustion": {
+    "runs": 2,
+    "top1": 2,
+    "top3": 2,
+    "kind": 0,
+    "median_lead_s": null,
+    "median_rank_ms": 37.3,
+    "base_earliest": 1,
+    "base_loudest": 1,
+    "base_last change": 1,
+    "median_first_right_s": null,
+    "never_settled": 0
+   },
+   "db-stalls": {
+    "runs": 2,
+    "top1": 1,
+    "top3": 1,
+    "kind": 0,
+    "median_lead_s": -46.5,
+    "median_rank_ms": 54.95,
+    "base_earliest": 1,
+    "base_loudest": 1,
+    "base_last change": 1,
+    "median_first_right_s": -30,
+    "never_settled": 1
+   },
+   "dns-down": {
+    "runs": 2,
+    "top1": 0,
+    "top3": 0,
+    "kind": 0,
+    "median_lead_s": null,
+    "median_rank_ms": 43.15,
+    "base_earliest": 0,
+    "base_loudest": 0,
+    "base_last change": 0,
+    "median_first_right_s": null,
+    "never_settled": 2
+   }
+  }
+ },
+ "runs": [
+  {
+   "run_id": "9466d456859c",
+   "fault": "dns-down",
+   "truth": "coredns/down",
+   "users_hurt": false,
+   "answer": "ledger/unknown",
+   "rank": null,
+   "kind_ok": false,
+   "lead_s": null,
+   "rank_ms": 46.8,
+   "agent_answer": null,
+   "agent_ok": null,
+   "agent_kind_ok": null,
+   "agent_fallback": null,
+   "agent_s": null,
+   "agent_tool_calls": null,
+   "baselines": {
+    "earliest": false,
+    "loudest": false,
+    "last change": false
+   },
+   "first_right_s": null,
+   "replay_from": "the first anomaly"
+  },
+  {
+   "run_id": "1564c8a8c14f",
+   "fault": "db-stalls",
+   "truth": "postgres/slow",
+   "users_hurt": true,
+   "answer": "ledgerdb/unknown",
+   "rank": null,
+   "kind_ok": false,
+   "lead_s": null,
+   "rank_ms": 57.2,
+   "agent_answer": null,
+   "agent_ok": null,
+   "agent_kind_ok": null,
+   "agent_fallback": null,
+   "agent_s": null,
+   "agent_tool_calls": null,
+   "baselines": {
+    "earliest": false,
+    "loudest": false,
+    "last change": false
+   },
+   "first_right_s": null,
+   "replay_from": "users noticing"
+  },
+  {
+   "run_id": "cc9252ec2eb0",
+   "fault": "conn-exhaustion",
+   "truth": "postgres/connections_exhausted",
+   "users_hurt": false,
+   "answer": "postgres/unknown",
+   "rank": 1,
+   "kind_ok": false,
+   "lead_s": null,
+   "rank_ms": 39.9,
+   "agent_answer": null,
+   "agent_ok": null,
+   "agent_kind_ok": null,
+   "agent_fallback": null,
+   "agent_s": null,
+   "agent_tool_calls": null,
+   "baselines": {
+    "earliest": false,
+    "loudest": false,
+    "last change": false
+   },
+   "first_right_s": 121,
+   "replay_from": "the first anomaly"
+  },
+  {
+   "run_id": "ff5e79cb317c",
+   "fault": "dns-down",
+   "truth": "coredns/down",
+   "users_hurt": false,
+   "answer": "conveyor-worker/unknown",
+   "rank": null,
+   "kind_ok": false,
+   "lead_s": null,
+   "rank_ms": 39.5,
+   "agent_answer": null,
+   "agent_ok": null,
+   "agent_kind_ok": null,
+   "agent_fallback": null,
+   "agent_s": null,
+   "agent_tool_calls": null,
+   "baselines": {
+    "earliest": false,
+    "loudest": false,
+    "last change": false
+   },
+   "first_right_s": null,
+   "replay_from": "the first anomaly"
+  },
+  {
+   "run_id": "71030569036a",
+   "fault": "conn-exhaustion",
+   "truth": "postgres/connections_exhausted",
+   "users_hurt": false,
+   "answer": "postgres/unknown",
+   "rank": 1,
+   "kind_ok": false,
+   "lead_s": null,
+   "rank_ms": 34.7,
+   "agent_answer": null,
+   "agent_ok": null,
+   "agent_kind_ok": null,
+   "agent_fallback": null,
+   "agent_s": null,
+   "agent_tool_calls": null,
+   "baselines": {
+    "earliest": true,
+    "loudest": true,
+    "last change": true
+   },
+   "first_right_s": 135,
+   "replay_from": "the first anomaly"
+  },
+  {
+   "run_id": "46690c883357",
+   "fault": "db-stalls",
+   "truth": "postgres/slow",
+   "users_hurt": true,
+   "answer": "postgres/frozen",
+   "rank": 1,
+   "kind_ok": false,
+   "lead_s": -46.5,
+   "rank_ms": 52.7,
+   "agent_answer": null,
+   "agent_ok": null,
+   "agent_kind_ok": null,
+   "agent_fallback": null,
+   "agent_s": null,
+   "agent_tool_calls": null,
+   "baselines": {
+    "earliest": true,
+    "loudest": true,
+    "last change": true
+   },
+   "first_right_s": -30,
+   "replay_from": "users noticing"
+  }
+ ]
+}

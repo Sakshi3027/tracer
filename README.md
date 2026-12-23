@@ -4,7 +4,7 @@
 
 It starts from the part of an incident that takes the longest: everything is red, a dozen services are complaining, and somebody has to work out which one of them actually broke first. Most root-cause tools show a confident answer. tracer shows its score.
 
-**20 out of 20 on fresh runs.** Every fault injected twice, in a shuffled order, on runs never used to build or tune it: tracer's first answer was the thing that broke, and it said what happened to it, every time. Ranking one incident takes about 50 ms. [The full evaluation](docs/eval.md), including what it doesn't prove.
+**20 out of 20 on fresh runs.** Every fault injected twice, in a shuffled order, on runs never used to build or tune it: tracer's first answer was the thing that broke, and it said what happened to it, every time. It beats every simple strategy, settles on the right answer a few seconds after users notice, and gets half of the faults it was never built for. [The full evaluation](docs/eval.md), including what it doesn't prove.
 
 ![An incident: postgres frozen](docs/img/incident-db-freeze.png)
 
@@ -49,11 +49,27 @@ It starts from the part of an incident that takes the longest: everything is red
 
 "Cause seen" is when the first evidence on the real cause appeared. For db-freeze that's late: postgres's own warnings trail its victims' errors. tracer still ranks it first, because three different services that depend on it all broke together.
 
+**Against simple strategies.** The same suspects, chosen the obvious ways ([details](docs/eval.md#against-simple-strategies)):
+
+| Strategy | Right first, of 20 |
+|---|---|
+| tracer's ranker | 20 |
+| The most recent change before users noticed | 17 |
+| Whatever has the most anomalies | 16 |
+| Whatever went wrong first | 15 |
+
+The gap is the victims. On a frozen database all three simple strategies blamed a service that was only feeling it, every time.
+
+**How soon it knew.** Each incident replayed as if tracer were watching live, re-ranking every 15 seconds on only what had happened so far. When users were hurt, its first answer was the real cause and stayed that way a median of **8 seconds after users noticed**, and for the bad release a minute before they did ([details](docs/eval.md#how-soon-it-knew)).
+
+**Faults it was never built for.** Three failure types added after the ranker was finished, with no rules written for them ([details](docs/eval-unseen.md)): **3 of 6 on the first pass.** It named postgres both times the database ran out of connections. It found a stalling database once in two, because a database that is only slow logs nothing of its own. It never found the cluster's DNS going down, because it doesn't watch kube-system. Those two misses are the next things to build.
+
 **Building it honestly**
 
 | Check | Result |
 |---|---|
 | The ranker on a held out set, before any fixes | 9 of 10 right first. The miss was a real bug (metrics and the map named entry points differently), fixed and then re-tested on new runs |
+| The first nightly run in CI, on a different machine | 9 of 10. A frozen raft leader made the other two nodes hold an election, and tracer read their reaction as damage. Fixed: a node counts as broken only when its own health says so |
 | The investigator | Built and tested with a scripted model; scored against a real model once a free Groq key is configured |
 | Faults reverted cleanly | Every run puts back exactly what it changed, verified live for all ten, including when interrupted |
 
@@ -90,6 +106,7 @@ Python, LangGraph, Groq (free tier, OpenAI compatible), gRPC with hand encoded p
 | `tracer/rank.py` | Suspects, scores and evidence |
 | `tracer/agent/` | The investigator: tools, model, the LangGraph loop |
 | `tracer/evaluate.py`, `tracer/lab.py` | The evaluation, and keeping the lab healthy between runs |
+| `tracer/baselines.py`, `tracer/replay.py` | Simple strategies to beat, and replaying an incident as if watching live |
 | `ui/` | The static web ui, with the evaluation runs to show |
 | `docs/` | The evaluation report and screenshots |
 
@@ -116,7 +133,7 @@ tracer export && cd ui && npm ci && npx next build   # the ui, in ui/out
 ## Tests
 
 ```bash
-pytest -q        # 72 tests: faults and their undo, collectors, the map and network policy
+pytest -q        # 76 tests: faults and their undo, collectors, the map and network policy
                  # rules, detection, ranking, the investigator with a scripted model
 ```
 
@@ -129,11 +146,14 @@ CI runs them on every push. The nightly `eval` workflow builds the whole orbitop
 - **A bad image tag can't cause an outage here.** The orbitops admission policy refuses any image CI didn't sign, so that fault never got past the front door and was replaced with quorum loss.
 - **Kubernetes reuses event objects.** A warning that fired in an earlier incident carries that incident's first-seen time. Events had to be judged against a snapshot, like config, or old ones looked new and new ones looked old.
 - **kubectl hides managedFields.** Change times kept coming out wrong until the collector asked for them explicitly.
+- **Packet loss doesn't hurt on a LAN.** Dropping most of the packets to the database changed nothing users could feel: between pods on one machine, Linux recovers a lost packet in milliseconds. The slow-database fault became a database that stalls instead.
+- **One of my own bugs hid in the timing numbers.** Grouping the front door metrics by host reused a variable name and overwrote each metric's name with the host. The answers stayed right, but "when users noticed" fired during warm up. Replaying incidents is what exposed it.
 - **The platform has its own noise.** The GCP ledger's outbox relay keeps writing to its read only standby database. tracer has to ignore it, and orbitops has a bug to fix.
 
 ## Known limitations
 
-- **Ten fault types, one at a time.** A fault tracer has no pattern for, or two at once, would test it in ways these runs don't.
+- **Faults it wasn't built for.** Half right on the first try. A dependency that is only slow, and anything in kube-system, are blind spots today.
+- **One fault at a time.** Two at once would test it in ways these runs don't.
 - **A quiet lab.** Steady synthetic traffic on a platform with little else going on. Real incidents sit on top of much more noise.
 - **The investigator isn't scored yet.** It needs a model; with a free Groq key the nightly run scores it next to the ranker.
 - **Local clusters.** Everything runs on two k3s clusters on one machine, standing in for EKS and GKE.
