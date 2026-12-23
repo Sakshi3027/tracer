@@ -1,0 +1,77 @@
+name: eval
+# every fault, once, on a fresh orbitops lab built on the runner, graded the
+# same way as docs/eval.md. nightly, so the score in the readme can't quietly
+# go stale while the code changes
+on:
+  schedule:
+    - cron: "41 8 * * *"
+  workflow_dispatch:
+    inputs:
+      repeat: {description: "runs per fault", default: "1"}
+
+permissions:
+  contents: read
+  packages: read
+
+concurrency: {group: eval, cancel-in-progress: false}
+
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    env:
+      TRACER_ORBITOPS: ${{ github.workspace }}/orbitops
+      KUBECONFIG: ${{ github.workspace }}/orbitops/kubeconfig
+      TRACER_ROUTER_LOG: ${{ github.workspace }}/orbitops/.cache/orbit-router.log
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: {repository: Sakshi3027/orbitops, path: orbitops, fetch-depth: 0}
+      - uses: actions/setup-go@v5
+        with: {go-version-file: orbitops/router/go.mod, cache-dependency-path: orbitops/router/go.sum}
+      - uses: hashicorp/setup-terraform@v3
+        with: {terraform_version: 1.9.8, terraform_wrapper: false}
+      - uses: azure/setup-helm@v4
+        with: {version: v3.16.3}
+      - uses: azure/setup-kubectl@v4
+        with: {version: v1.31.2}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: tools
+        run: |
+          sudo curl -sSLo /usr/local/bin/yq https://github.com/mikefarah/yq/releases/download/v4.44.6/yq_linux_amd64
+          sudo chmod +x /usr/local/bin/yq
+          pip install -e ".[raft,agent]"
+      - uses: docker/login-action@v3
+        with: {registry: ghcr.io, username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}"}
+
+      - name: the orbitops lab
+        working-directory: orbitops
+        run: |
+          git config --global user.name ci && git config --global user.email ci@localhost
+          make up
+          make platform
+          make gitops
+          ./scripts/wait-healthy.sh 1500
+          make router
+      - name: every fault, graded
+        run: |
+          set -a; . orbitops/.cache/local-secrets.env; set +a
+          tracer eval --repeat "${{ inputs.repeat || '1' }}" --seed "${{ github.run_number }}" --out out
+      - name: the investigator too, when there's a key
+        if: env.GROQ_API_KEY != ''
+        run: tracer eval --grade-only "$(ls runs/eval-*.json | tail -1)" --agent --out out
+      - name: score
+        run: |
+          cat out/eval.md >> "$GITHUB_STEP_SUMMARY"
+          # fail the build if tracer gets worse: every run should be right in the top 3
+          python -c "import json,sys; o=json.load(open('out/eval.json'))['summary']['overall']; sys.exit(0 if o['top3']==o['runs'] else 1)"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eval
+          path: |
+            out/
+            runs/
+          if-no-files-found: warn
