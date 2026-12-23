@@ -77,14 +77,24 @@ def grade(run: runs.Run, run_dir: Path, model=None) -> Grade:
     return g
 
 
-def run_all(inject_one, faults: list[str], repeat: int, seed: int, log=print) -> list[str]:
-    """Inject every fault `repeat` times in a shuffled order; returns run ids."""
-    from tracer import lab
-
+def plan(faults: list[str], repeat: int, seed: int) -> list[str]:
     order = [f for _ in range(repeat) for f in faults]
     random.Random(seed).shuffle(order)
+    return order
+
+
+def run_all(inject_one, faults: list[str], repeat: int, seed: int, log=print,
+            skip: int = 0) -> list[str]:
+    """Inject every fault `repeat` times in a shuffled order; returns run ids.
+    skip resumes an evaluation that was cut off: the order comes from the
+    seed, so the first `skip` entries are the ones already done."""
+    from tracer import lab
+
+    order = plan(faults, repeat, seed)
     ids = []
     for i, fault in enumerate(order, 1):
+        if i <= skip:
+            continue
         if not lab.ready(log):
             log(f"lab not healthy, skipping {fault}")
             continue

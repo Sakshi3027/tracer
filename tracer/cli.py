@@ -161,11 +161,17 @@ def run_eval(a) -> int:
     if a.grade_only:
         session = _json.loads(Path(a.grade_only).read_text())
     else:
-        faults_ = a.faults or list(faults.CATALOG)
-        started = time.strftime("%Y%m%d-%H%M%S")
-        session = {"started": started, "repeat": a.repeat, "seed": a.seed, "faults": faults_,
-                   "runs": []}
-        path = RUNS / f"eval-{started}.json"
+        if a.resume:
+            path = Path(a.resume)
+            session = _json.loads(path.read_text())
+            faults_ = session["faults"]
+            print(f"resuming after {len(session['runs'])} runs")
+        else:
+            faults_ = a.faults or list(faults.CATALOG)
+            started = time.strftime("%Y%m%d-%H%M%S")
+            session = {"started": started, "repeat": a.repeat, "seed": a.seed,
+                       "faults": faults_, "runs": []}
+            path = RUNS / f"eval-{started}.json"
 
         def inject_one(fault: str) -> str | None:
             ns = argparse.Namespace(fault=fault, cloud="aws", hold=a.hold, warmup=a.warmup,
@@ -179,7 +185,8 @@ def run_eval(a) -> int:
                 path.write_text(_json.dumps(session))  # after every run, so a crash loses nothing
             return new[0] if new else None
 
-        evaluate.run_all(inject_one, faults_, a.repeat, a.seed)
+        evaluate.run_all(inject_one, faults_, session["repeat"], session["seed"],
+                         skip=len(session["runs"]))
         print(f"session saved to {path}")
     model = None
     if a.agent:
@@ -251,6 +258,7 @@ def main(argv=None) -> int:
     ev.add_argument("--faults", nargs="*", default=None, help="default: all of them")
     ev.add_argument("--seed", type=int, default=7)
     ev.add_argument("--grade-only", help="grade the runs of an earlier eval (its session file)")
+    ev.add_argument("--resume", help="carry on an eval that was cut off (its session file)")
     ev.add_argument("--agent", action="store_true", help="also grade the investigator")
     ev.add_argument("--out", default="docs")
     ev.add_argument("--warmup", type=float, default=90)
