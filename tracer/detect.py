@@ -300,7 +300,12 @@ def detect(sig: Signals, users: list[Result] | None = None,
             a.t = sig.end  # seen at collection; a policy change leaves no time of its own
             anomalies.append(a)
     anomalies.sort(key=lambda a: a.t)
-    user = [a.t for a in anomalies if a.user_facing]
+    # users "noticed" when their requests started failing. slowness and a
+    # lagging feed count only when nothing failed: they wobble on their own,
+    # especially while the traffic is warming up
+    errors = [a.t for a in anomalies if a.user_facing
+              and a.signal in ("user_error_rate", "error_ratio")]
+    user = errors or [a.t for a in anomalies if a.user_facing]
     return Detection(sig.run_id, min(user) if user else None, anomalies)
 
 
