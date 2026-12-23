@@ -270,25 +270,25 @@ def replicas_from(series) -> dict[str, int]:
     return {k: len(v) for k, v in pods.items()}
 
 
-def rank_run(run_dir, cloud: str = "aws") -> tuple[Detection, list[Candidate]]:
+def load_topology(run_dir, cloud: str) -> Topology | None:
+    """The map from before the fault: a cloud that went dark has no other, and
+    a cut policy shouldn't change what the app is meant to talk to."""
     import json
 
+    for name in (f"topology-before-{cloud}.json", f"topology-{cloud}.json"):
+        p = run_dir / name
+        if p.exists():
+            return Topology.from_dict(json.loads(p.read_text()))
+    return None
+
+
+def rank_run(run_dir, cloud: str = "aws") -> tuple[Detection, list[Candidate]]:
     from tracer import detect
     from tracer.signals.collect import load
 
     d = detect.load_run(run_dir, cloud)
     sig = load(run_dir / "signals.json")
-    topos = {}
-    for c in ("aws", "gcp"):
-        # the map from before the fault: a cloud that went dark has no other,
-        # and a cut policy shouldn't change what the app is meant to talk to
-        for name in (f"topology-before-{c}.json", f"topology-{c}.json"):
-            p = run_dir / name
-            if p.exists():
-                topos[c] = Topology.from_dict(json.loads(p.read_text()))
-                break
-        else:
-            topos[c] = None
+    topos = {c: load_topology(run_dir, c) for c in ("aws", "gcp")}
     return d, rank(d, topos, replicas_from(sig.series))
 
 

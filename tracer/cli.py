@@ -120,6 +120,39 @@ def show_rank(a) -> int:
     return 0
 
 
+def show_investigation(a) -> int:
+    from tracer.agent import investigator, models
+    from tracer.agent.tools import Case
+
+    run = find_run(a.run)
+    d, cands = rank.rank_run(RUNS / run.id, run.cloud)
+    topos = {c: rank.load_topology(RUNS / run.id, c) for c in collect.CLOUDS}
+    case = Case(run.id, run.cloud, d, cands, topos, Kube(a.kubeconfig) if a.live else None)
+    try:
+        model = models.default()
+    except models.ModelError as e:
+        print(f"{e}: using the ranker's answer", file=sys.stderr)
+        model = None
+    if model is None:
+        v = investigator.from_ranker(case, "no model configured")
+    else:
+        print(f"investigating with {model.name}...", file=sys.stderr)
+        v = investigator.investigate(case, model, RUNS / run.id / "investigation.json")
+    for c in case.calls:
+        print(f"  > {c['tool']}({', '.join(f'{k}={v!r}' for k, v in c['args'].items())})",
+              file=sys.stderr)
+    print(f"\ncause: {v['cause']} ({v['cloud']}), {v['kind'].replace('_', ' ')}, "
+          f"confidence {v.get('confidence', '?')}" + ("  [ranker fallback]" if v.get("fallback") else ""))
+    print(f"\n{v.get('summary', '')}")
+    for title, key in (("evidence", "evidence"), ("ruled out", "ruled_out"),
+                       ("next steps", "next_steps")):
+        if v.get(key):
+            print(f"\n{title}:")
+            for x in v[key]:
+                print(f"  - {x}")
+    return 0
+
+
 def show_score(a) -> int:
     rows, seen = [], a.since is None
     for run in runs.load(RUNS / "runs.jsonl"):
@@ -163,6 +196,11 @@ def main(argv=None) -> int:
     rk.add_argument("run")
     rk.add_argument("--top", type=int, default=3)
 
+    iv = sub.add_parser("investigate", help="have the model check the suspects and give a verdict")
+    iv.add_argument("run")
+    iv.add_argument("--live", action="store_true", help="let it read the live cluster too")
+    iv.add_argument("--kubeconfig")
+
     sc = sub.add_parser("score", help="grade tracer's top answer against the truth of every run")
     sc.add_argument("--since", help="only runs after this one (a held out set)")
 
@@ -183,6 +221,8 @@ def main(argv=None) -> int:
         for name, make in faults.CATALOG.items():
             print(f"{name:18} {make().summary}")
         return 0
+    if a.cmd == "investigate":
+        return show_investigation(a)
     if a.cmd == "rank":
         return show_rank(a)
     if a.cmd == "score":
