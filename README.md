@@ -72,7 +72,7 @@ The gap is the victims. On a frozen database all three simple strategies blamed 
 |---|---|
 | The ranker on a held out set, before any fixes | 9 of 10 right first. The miss was a real bug (metrics and the map named entry points differently), fixed and then re-tested on new runs |
 | The first nightly run in CI, on a different machine | 9 of 10. A frozen raft leader made the other two nodes hold an election, and tracer read their reaction as damage. Fixed: a node counts as broken only when its own health says so |
-| The investigator (gpt-oss-120b on Groq's free tier) | On the first 14 runs its daily quota allowed: every verdict it gave named the right cause, with the right kind in all but one, in under a minute and a half. Four times the model fumbled its output and tracer fell back to the ranker, as designed; those failure modes are now handled. The rest is being scored as the free quota allows |
+| The investigator (gpt-oss-120b on Groq's free tier) | On all 20 runs it named the right cause: 19 verdicts of its own, one fallback to the ranker after a malformed generation. It's weaker than the ranker on what happened: the kind was right 16 of 20, and each time it disagreed with the ranker on the kind, it was wrong. On the six unseen faults it gave three verdicts of its own and agreed with the ranker every time, including when the ranker was wrong. It explains well; it hasn't yet caught a ranker mistake |
 | Faults reverted cleanly | Every run puts back exactly what it changed, verified live for all ten, including when interrupted |
 
 ## How it works
@@ -157,7 +157,7 @@ CI runs them on every push. The nightly `eval` workflow builds the whole orbitop
 - **Faults it wasn't built for.** Half right on the first try. A dependency that is only slow, and anything in kube-system, are blind spots today.
 - **One fault at a time.** Two at once would test it in ways these runs don't.
 - **A quiet lab.** Steady synthetic traffic on a platform with little else going on. Real incidents sit on top of much more noise.
-- **The investigator is partly scored.** The free tier allows about a dozen investigations a day, so its score fills in over a few days. So far it has agreed with the ranker every time; it hasn't yet had to overrule it.
+- **The investigator follows the ranker.** It reads the same evidence and has never overruled the ranker's cause, even when the ranker was wrong on an unseen fault. It adds the explanation and next steps, not a second opinion yet. Giving it evidence the ranker doesn't use (live kubectl, which it has but rarely needs on recorded runs) is the way to change that.
 - **Local clusters.** Everything runs on two k3s clusters on one machine, standing in for EKS and GKE.
 
 ## License

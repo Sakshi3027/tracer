@@ -154,7 +154,10 @@ def verdict_schema() -> dict:
     return {"type": "function", "function": {
         "name": "verdict", "description": "Give the final answer. Call this once, last.",
         "parameters": {"type": "object", "properties": props,
-                       "required": ["cause", "cloud", "kind", "summary"]}}}
+                       # only the cause is required: groq turns away a call that leaves
+                       # out a required field, and an honest "I don't know what kind"
+                       # shouldn't cost the whole answer
+                       "required": ["cause"]}}}
 
 
 def schemas() -> list[dict]:

@@ -143,6 +143,7 @@ def validate(v: dict | None, case: Case) -> tuple[dict | None, str | None]:
         return None, "the answer wasn't a json object"
     if v.get("cause") not in known(case):
         return None, f"cause {v.get('cause')!r} isn't anything in this incident"
+    v.setdefault("kind", "unknown")
     if v.get("kind") not in KINDS:
         return None, f"kind {v.get('kind')!r} isn't one tracer knows"
     if v.get("cloud") not in ("aws", "gcp"):

@@ -58,7 +58,7 @@ def saved_verdict(run_dir: Path) -> tuple[dict, dict] | None:
     if not p.exists():
         return None
     rec = json.loads(p.read_text())
-    if "429" in (rec.get("error") or "") or "Rate limit" in (rec.get("error") or ""):
+    if "429" in (rec.get("error") or "") or "rate limit" in (rec.get("error") or "").lower():
         return None
     return rec["verdict"], rec
 

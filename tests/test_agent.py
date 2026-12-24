@@ -113,3 +113,8 @@ def test_long_tool_output_is_cut():
             return "x" * 10000
     out = tools.call(case(Kube()), "kubectl", {"verb": "logs", "resource": "pod/a", "namespace": "data"})
     assert len(out) < tools.MAX_OUT + 100 and "more characters" in out
+
+
+def test_a_verdict_without_a_kind_is_still_an_answer():
+    v = investigator.investigate(case(), Scripted([{"tool": "verdict", "args": {"cause": "postgres", "cloud": "aws"}}]))
+    assert (v["cause"], v["kind"], v["fallback"]) == ("postgres", "unknown", False)

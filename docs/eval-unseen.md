@@ -11,16 +11,16 @@ Three failure types added after the ranker was finished, with no rules written f
 
 6 fresh runs, every fault injected on a healthy lab, graded against what was actually broken. None of these runs were used to build or tune tracer.
 
-| Fault | Runs | Right first | In top 3 | Kind right | Cause seen vs users |
-|---|---|---|---|---|---|
-| conn-exhaustion | 2 | 2/2 | 2/2 | 0/2 | - |
-| db-stalls | 2 | 1/2 | 1/2 | 0/2 | -46s |
-| dns-down | 2 | 0/2 | 0/2 | 0/2 | - |
-| **all** | 6 | 3/6 | 3/6 | 0/6 | -46s |
+| Fault | Runs | Right first | In top 3 | Kind right | Cause seen vs users | Investigator right | Investigator time |
+|---|---|---|---|---|---|---|---|
+| conn-exhaustion | 2 | 2/2 | 2/2 | 0/2 | - | 2/2 | 54s |
+| db-stalls | 2 | 1/2 | 1/2 | 0/2 | -46s | 0/1 | 55s |
+| dns-down | 2 | 0/2 | 0/2 | 0/2 | - | 0/2 | 32s |
+| **all** | 6 | 3/6 | 3/6 | 0/6 | -46s | 2/5 | 54s |
 
 "Cause seen vs users" is the median time between users first noticing and the first evidence on the real cause; negative means tracer had evidence before users felt anything. Faults users never feel have no value there.
 
-Ranking one incident takes 43 ms (median).
+Ranking one incident takes 42 ms (median).
 
 ## Against simple strategies
 
@@ -53,11 +53,11 @@ Median, when users were hurt: -30s after they noticed. Network faults look slow 
 
 ## Every run
 
-| Run | Fault | Truth | tracer's answer | Rank |
-|---|---|---|---|---|
-| 9466d456859c | dns-down | coredns/down | ledger/unknown | - |
-| 1564c8a8c14f | db-stalls | postgres/slow | ledgerdb/unknown | - |
-| cc9252ec2eb0 | conn-exhaustion | postgres/connections_exhausted | postgres/unknown | 1 |
-| ff5e79cb317c | dns-down | coredns/down | conveyor-worker/unknown | - |
-| 71030569036a | conn-exhaustion | postgres/connections_exhausted | postgres/unknown | 1 |
-| 46690c883357 | db-stalls | postgres/slow | postgres/frozen | 1 |
+| Run | Fault | Truth | tracer's answer | Rank | Investigator |
+|---|---|---|---|---|---|
+| 9466d456859c | dns-down | coredns/down | ledger/unknown | - | ledger/unknown |
+| 1564c8a8c14f | db-stalls | postgres/slow | ledgerdb/unknown | - | ledgerdb/unknown (fallback) |
+| cc9252ec2eb0 | conn-exhaustion | postgres/connections_exhausted | postgres/unknown | 1 | postgres/unknown (fallback) |
+| ff5e79cb317c | dns-down | coredns/down | conveyor-worker/unknown | - | conveyor-worker/bad_release |
+| 71030569036a | conn-exhaustion | postgres/connections_exhausted | postgres/unknown | 1 | postgres/unknown |
+| 46690c883357 | db-stalls | postgres/slow | postgres/frozen | 1 | None |
